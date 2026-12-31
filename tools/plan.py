@@ -1,0 +1,94 @@
+"""Pure planning and Kconfig generation. No network or writes."""
+from pathlib import Path
+import json
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = json.loads((ROOT / "profiles/targets.json").read_text(encoding="utf8"))
+SCOPES = ("primary", "lede-all", "immortal-all", "r2s-compare", "all", "custom")
+PRESETS = ("published", "variants", *DATA["versions"])
+
+
+def plan(scope="primary", preset="published", custom="", split=False):
+    combos = [f"{s}/{d}" for s in DATA["distros"] for d in DATA["devices"]]
+    if scope not in SCOPES or preset not in PRESETS:
+        raise ValueError("Invalid scope or preset")
+    chosen = {"primary": list(DATA["primary"]), "all": combos,
+              "r2s-compare": [x for x in combos if x.endswith("/r2s")],
+              "custom": [x.strip() for x in custom.split(",")]}
+    pairs = chosen.get(scope, [x for x in combos if x.startswith(scope.split("-")[0]+"/")])
+    if not pairs or len(pairs) != len(set(pairs)) or set(pairs) - set(combos):
+        raise ValueError("Expected unique distro/device pairs from profiles/targets.json")
+    groups = {}
+    for pair in pairs:
+        distro, device = pair.split("/")
+        cfg = {**DATA["devices"][device], **DATA["overrides"].get(pair, {})}
+        board, sub = cfg["target"].split("/")
+        key = f"{distro}-{board}" + ("-" + device if split else "")
+        group = groups.setdefault(key, dict(id=key, distro=distro, board=board, sub=sub,
+                                             devices={}, images=[]))
+        group["devices"][device] = cfg
+        versions = DATA["versions"] if preset == "variants" else [preset]
+        for version in versions:
+            # Preserve original R2S lite contents in published, even though it includes NAS.
+            if version == "published":
+                version = DATA["primary"].get(pair, "common")
+            baseline = pair == "lede/r2s" and version == "lite"
+            omit = [] if version == "docker" else DATA["docker"].copy()
+            if version == "lite" and not baseline:
+                omit += DATA["nas"]
+            name = f"{distro}-{device}-{version}"
+            group["images"].append(dict(name=name, device=device, version=version,
+                                        experimental=pair not in DATA["primary"],
+                                        omit=omit, zh_only=version == "common" and pair == "lede/r2s"))
+    return list(groups.values())
+
+
+def symbols(text):
+    result = {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        match = re.fullmatch(r"(?:# )?CONFIG_([^=\s]+)(?:=(.*)| is not set)", line.strip())
+        if not match:
+            if line.lstrip().startswith("#"):
+                continue
+            raise ValueError("Invalid config: " + line)
+        key, val = match.groups()
+        val = val if val is not None else "n"
+        if key in result and result[key] != val:
+            raise ValueError("Conflicting symbol " + key)
+        result[key] = val
+    return result
+
+
+def render(g, ib=True):
+    cfg = symbols((ROOT / "config" / (g["distro"]+"-"+g["board"]+".config")).read_text())
+    prefix = "TARGET_" + g["board"] + "_" + g["sub"]
+    if cfg.get(prefix) != "y":
+        raise ValueError("Seed target does not match group")
+    multi = len(g["devices"]) > 1
+    if multi:
+        cfg.update(TARGET_MULTI_PROFILE="y", TARGET_PER_DEVICE_ROOTFS="y", TARGET_ALL_PROFILES="n")
+    for dev in g["devices"].values():
+        cfg[("TARGET_DEVICE_" + prefix[7:] if multi else prefix) + "_DEVICE_" + dev["profile"]] = "y"
+    if any(i["version"] == "docker" for i in g["images"]):
+        cfg.update(DOCKER_CGROUP_OPTIONS="y", DOCKER_NET_MACVLAN="y", DOCKER_STO_EXT4="y")
+        for p in ("docker", "docker-compose", "dockerd", "luci-app-dockerman",
+                  "luci-i18n-dockerman-zh-cn", "luci-lib-docker"):
+            cfg["PACKAGE_"+p] = "y"
+    if ib:
+        cfg.update(IB="y", IB_STANDALONE="y", TARGET_ROOTFS_EXT4FS="y",
+                   TARGET_ROOTFS_SQUASHFS="y", TARGET_ROOTFS_TARGZ="n")
+        if g["board"] == "x86":
+            cfg["GRUB_EFI_IMAGES"] = "y"
+        cfg["TARGET_ROOTFS_PARTSIZE"] = str(max(d["size"] for d in g["devices"].values()))
+    return "".join(f"# CONFIG_{k} is not set\n" if v == "n" else f"CONFIG_{k}={v}\n"
+                   for k, v in cfg.items())
+
+
+def packages(image, names):
+    selected = set(names) - set(image["omit"])
+    if image["zh_only"]:
+        selected = {p for p in selected if not p.startswith("luci-i18n-") or p.endswith("-zh-cn")}
+    return sorted(selected)

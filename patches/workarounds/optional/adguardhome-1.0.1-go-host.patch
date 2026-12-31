@@ -1,0 +1,8 @@
+--- a/net/adguardhome/Makefile
++++ b/net/adguardhome/Makefile
+@@ -22,4 +22,4 @@
+ 
+-PKG_BUILD_DEPENDS:=golang1.27/host
++PKG_BUILD_DEPENDS:=golang/host
+ PKG_BUILD_PARALLEL:=1
+ PKG_BUILD_FLAGS:=no-mips16

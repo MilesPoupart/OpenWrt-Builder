@@ -1,0 +1,20 @@
+{
+  "distros": {
+    "lede": {"core":"coolsnowwolf/lede","packages":"MilesPoupart/packages","luci":"MilesPoupart/luci@openwrt-25.12","kernel":"6.18","manager":"apk"},
+    "immortal": {"core":"MilesPoupart/immortalwrt@openwrt-25.12","packages":"immortalwrt/packages@openwrt-25.12","luci":"immortalwrt/luci@openwrt-25.12","kernel":"6.12","manager":"apk"}
+  },
+  "devices": {
+    "r2s": {"target":"rockchip/armv8","profile":"friendlyarm_nanopi-r2s","host":"HarmonyWrt","ip":"192.168.2.1","size":1100,"drivers":["kmod-usb-net-rtl8152"]},
+    "r5c": {"target":"rockchip/armv8","profile":"friendlyarm_nanopi-r5c","host":"MagicWrt","ip":"192.168.3.1","size":1200,"drivers":["kmod-r8125"]},
+    "x86": {"target":"x86/64","profile":"generic","host":"MilesWrt","ip":"192.168.4.1","size":1680,"drivers":["kmod-igc","kmod-e1000e"]}
+  },
+  "overrides": {
+    "lede/r5c":{"drivers":["kmod-r8125-rss"]},
+    "lede/x86":{"drivers":["kmod-igc"]},
+    "immortal/r2s":{"size":1200}
+  },
+  "primary": {"lede/r2s":"lite","immortal/r5c":"docker","immortal/x86":"docker"},
+  "versions": ["lite","common","docker"],
+  "docker": ["docker","docker-compose","dockerd","containerd","runc","luci-app-dockerman","luci-i18n-dockerman-zh-cn","luci-lib-docker"],
+  "nas": ["openlist2","qbittorrent","rclone","rclone-config","rclone-ng","rclone-webui-react","linkease","linkease-common-bin","luci-lib-linkeasefile","aliyundrive-webdav","luci-app-openlist2","luci-app-qbittorrent","luci-app-rclone","luci-app-linkease","luci-app-aliyundrive-webdav","luci-i18n-openlist2-zh-cn","luci-i18n-qbittorrent-zh-cn","luci-i18n-rclone-zh-cn","luci-i18n-linkease-zh-cn","luci-i18n-aliyundrive-webdav-zh-cn"]
+}

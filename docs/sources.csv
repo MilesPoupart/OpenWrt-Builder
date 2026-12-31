@@ -1,0 +1,261 @@
+﻿repo,profile,path,line,statement
+0x676e67/luci-app-design-config,r2,scripts/lede.sh,244,git clone --depth=1 https://github.com/0x676e67/luci-app-design-config
+0x676e67/luci-app-design-config,r5,scripts/immortal.sh,250,git clone --depth=1 https://github.com/0x676e67/luci-app-design-config
+0x676e67/luci-app-design-config,x86,scripts/immortal.sh,251,git clone --depth=1 https://github.com/0x676e67/luci-app-design-config
+0x676e67/luci-app-watchcat-plus,r2,scripts/lede.sh,93,git clone https://github.com/0x676e67/luci-app-watchcat-plus.git
+0x676e67/luci-app-watchcat-plus,r5,scripts/immortal.sh,94,git clone https://github.com/0x676e67/luci-app-watchcat-plus.git
+0x676e67/luci-app-watchcat-plus,x86,scripts/immortal.sh,94,git clone https://github.com/0x676e67/luci-app-watchcat-plus.git
+0x676e67/luci-theme-design,r2,scripts/lede.sh,245,git clone --depth=1 https://github.com/0x676e67/luci-theme-design
+0x676e67/luci-theme-design,r5,scripts/immortal.sh,251,git clone --depth=1 https://github.com/0x676e67/luci-theme-design
+0x676e67/luci-theme-design,x86,scripts/immortal.sh,252,git clone --depth=1 https://github.com/0x676e67/luci-theme-design
+EasyTier/luci-app-easytier,r2,scripts/lede.sh,283,git clone --depth=1 https://github.com/EasyTier/luci-app-easytier.git
+EasyTier/luci-app-easytier,r5,scripts/immortal.sh,295,git clone --depth=1 https://github.com/EasyTier/luci-app-easytier.git
+EasyTier/luci-app-easytier,x86,scripts/immortal.sh,296,git clone --depth=1 https://github.com/EasyTier/luci-app-easytier.git
+Lienol/openwrt-package,r2,scripts/lede.sh,102,github_partial_clone Lienol openwrt-package main luci-app-ipsec-server    luci-app-ipsec-server
+Lienol/openwrt-package,r2,scripts/lede.sh,103,github_partial_clone Lienol openwrt-package main luci-app-kodexplorer     luci-app-kodexplorer
+Lienol/openwrt-package,r2,scripts/lede.sh,104,github_partial_clone Lienol openwrt-package main luci-app-pptp-server     luci-app-pptp-server
+Lienol/openwrt-package,r2,scripts/lede.sh,105,github_partial_clone Lienol openwrt-package main luci-app-openvpn-server  luci-app-openvpn-server
+Lienol/openwrt-package,r2,scripts/lede.sh,106,github_partial_clone Lienol openwrt-package main other/luci-lib-docker    luci-lib-docker
+Lienol/openwrt-package,r5,scripts/immortal.sh,103,github_partial_clone Lienol openwrt-package main luci-app-ipsec-server    luci-app-ipsec-server
+Lienol/openwrt-package,r5,scripts/immortal.sh,104,github_partial_clone Lienol openwrt-package main luci-app-kodexplorer     luci-app-kodexplorer
+Lienol/openwrt-package,r5,scripts/immortal.sh,105,github_partial_clone Lienol openwrt-package main luci-app-pptp-server     luci-app-pptp-server
+Lienol/openwrt-package,r5,scripts/immortal.sh,106,github_partial_clone Lienol openwrt-package main luci-app-openvpn-server  luci-app-openvpn-server
+Lienol/openwrt-package,x86,scripts/immortal.sh,104,github_partial_clone Lienol openwrt-package main luci-app-guest-wifi      luci-app-guest-wifi
+Lienol/openwrt-package,x86,scripts/immortal.sh,105,github_partial_clone Lienol openwrt-package main luci-app-ssr-mudb-server luci-app-ssr-mudb-server
+Lienol/openwrt-package,x86,scripts/immortal.sh,106,github_partial_clone Lienol openwrt-package main luci-app-pptp-server     luci-app-pptp-server
+Lienol/openwrt-package,x86,scripts/immortal.sh,107,github_partial_clone Lienol openwrt-package main luci-app-ipsec-server    luci-app-ipsec-server
+Lienol/openwrt-package,x86,scripts/immortal.sh,108,github_partial_clone Lienol openwrt-package main luci-app-kodexplorer     luci-app-kodexplorer
+Lienol/openwrt-package,x86,scripts/immortal.sh,109,github_partial_clone Lienol openwrt-package main luci-app-openvpn-server  luci-app-openvpn-server
+Loyalsoldier/v2ray-rules-dat,r2,scripts/preset-clash-core.sh,14,"GEOIP_URL=""https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat"""
+Loyalsoldier/v2ray-rules-dat,r2,scripts/preset-clash-core.sh,15,"GEOSITE_URL=""https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat"""
+Loyalsoldier/v2ray-rules-dat,r5,scripts/preset-clash-core.sh,14,"GEOIP_URL=""https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat"""
+Loyalsoldier/v2ray-rules-dat,r5,scripts/preset-clash-core.sh,15,"GEOSITE_URL=""https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat"""
+Loyalsoldier/v2ray-rules-dat,x86,scripts/preset-clash-core.sh,14,"GEOIP_URL=""https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat"""
+Loyalsoldier/v2ray-rules-dat,x86,scripts/preset-clash-core.sh,15,"GEOSITE_URL=""https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat"""
+MilesPoupart/OpenWRT_x86_x64,x86,.github/workflows/build-compose_self.yml,182,"sed -i '/_('\''Load Average'\''),/i\\t\t\t_('\''Github'\''),           E('\''a'\'', { '\''href'\'': '\''https://github.com/MilesPoupart/OpenWRT_x86_x64'\'' }, [ _('\''固件下载'\'') ]),' 10_system.js"
+MilesPoupart/OpenWrt_RockChip,r2,.github/workflows/build-compose_self.yml,203,"sed -i '/Load Average/i\\t\t<tr><td width=""33%""><%:Github %></td><td><a href=""https://github.com/MilesPoupart/OpenWrt_RockChip""><%:固件下载%></a></td></tr>' index.htm"
+MilesPoupart/OpenWrt_RockChip,r2,.github/workflows/build-compose_self.yml,205,"sed -i '/_('\''Load Average'\''),/i\\t\t\t_('\''Github'\''),           E('\''a'\'', { '\''href'\'': '\''https://github.com/MilesPoupart/OpenWrt_RockChip'\'' }, [ _('\''固件下载'\'') ]),' 10_system.js"
+MilesPoupart/OpenWrt_RockChip,r5,.github/workflows/build-compose_self.yml,190,"sed -i '/_('\''Load Average'\''),/i\\t\t\t_('\''Github'\''),           E('\''a'\'', { '\''href'\'': '\''https://github.com/MilesPoupart/OpenWrt_RockChip'\'' }, [ _('\''固件下载'\'') ]),' 10_system.js"
+MilesPoupart/immortalwrt,r5,workflow input,0,source option
+MilesPoupart/immortalwrt,x86,workflow input,0,source option
+MilesPoupart/lede,r2,workflow input,0,source option
+MilesPoupart/luci,r2,.github/workflows/build-compose_self.yml,195,git clone --depth=1 -b ${{ inputs.luci_version }} https://github.com/MilesPoupart/luci customfeeds/luci
+MilesPoupart/luci,r2,scripts/hook-feeds.sh,79,"clone_and_cleanup ""luci/applications/luci-app-wireguard"" ""MilesPoupart"" ""luci"" ""master"" ""applications/luci-app-wireguard"" ""luci/applications/luci-app-wireguard"""
+MilesPoupart/luci,r2,scripts/hook-feeds.sh,80,"clone_and_cleanup ""luci/applications/luci-app-adbyby-plus"" ""MilesPoupart"" ""luci"" ""master"" ""applications/luci-app-adbyby-plus"" ""luci/applications/luci-app-adbyby-plus"""
+MilesPoupart/luci-app-netdata,r2,scripts/lede.sh,161,git clone --depth=1 https://github.com/MilesPoupart/luci-app-netdata
+MilesPoupart/luci-app-netdata,r5,scripts/immortal.sh,134,git clone --depth=1 https://github.com/MilesPoupart/luci-app-netdata
+MilesPoupart/luci-app-netdata,x86,scripts/immortal.sh,134,git clone --depth=1 https://github.com/MilesPoupart/luci-app-netdata
+MilesPoupart/luci-app-vssr,r2,scripts/lede.sh,178,git clone --depth=1 https://github.com/MilesPoupart/luci-app-vssr
+MilesPoupart/openwrt-smartdns,r2,scripts/hook-feeds.sh,86,git clone --depth=1 https://github.com/MilesPoupart/openwrt-smartdns packages/net/smartdns
+MilesPoupart/openwrt-smartdns,r5,scripts/immortal.sh,145,git clone --depth=1 https://github.com/MilesPoupart/openwrt-smartdns ../../customfeeds/packages/net/smartdns
+MilesPoupart/openwrt-smartdns,x86,scripts/immortal.sh,145,git clone --depth=1 https://github.com/MilesPoupart/openwrt-smartdns ../../customfeeds/packages/net/smartdns
+MilesPoupart/packages,r2,.github/workflows/build-compose_self.yml,194,git clone --depth=1 https://github.com/MilesPoupart/packages customfeeds/packages
+NateLol/luci-app-oled,r2,scripts/lede.sh,218,git clone --depth=1 https://github.com/NateLol/luci-app-oled
+NateLol/luci-app-oled,r5,scripts/immortal.sh,313,git clone --depth=1 https://github.com/NateLol/luci-app-oled
+Openwrt-Passwall/openwrt-passwall,r2,scripts/lede.sh,142,git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall
+Openwrt-Passwall/openwrt-passwall,r5,scripts/immortal.sh,190,git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall
+Openwrt-Passwall/openwrt-passwall,x86,scripts/immortal.sh,191,git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall
+Openwrt-Passwall/openwrt-passwall-packages,r2,scripts/lede.sh,144,git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall-packages
+Openwrt-Passwall/openwrt-passwall-packages,r5,scripts/immortal.sh,192,git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall-packages
+Openwrt-Passwall/openwrt-passwall-packages,x86,scripts/immortal.sh,193,git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall-packages
+Openwrt-Passwall/openwrt-passwall2,r2,scripts/lede.sh,143,git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall2
+Openwrt-Passwall/openwrt-passwall2,r5,scripts/immortal.sh,191,git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall2
+Openwrt-Passwall/openwrt-passwall2,x86,scripts/immortal.sh,192,git clone --depth=1 https://github.com/Openwrt-Passwall/openwrt-passwall2
+QiuSimons/OpenWrt-Add,r2,scripts/lede.sh,117,github_partial_clone QiuSimons OpenWrt-Add use_default_branch luci-app-irqbalance luci-app-irqbalance
+QiuSimons/OpenWrt-Add,r5,scripts/immortal.sh,117,github_partial_clone QiuSimons OpenWrt-Add use_default_branch luci-app-irqbalance luci-app-irqbalance
+UnblockNeteaseMusic/luci-app-unblockneteasemusic,r2,scripts/lede.sh,174,git clone --depth=1 https://github.com/UnblockNeteaseMusic/luci-app-unblockneteasemusic.git
+actions/checkout,r2,.github/workflows/build-compose_self.yml,126,uses: actions/checkout@v6
+actions/checkout,r2,.github/workflows/build-compose_self.yml,307,uses: actions/checkout@v6
+actions/checkout,r5,.github/workflows/build-compose_self.yml,107,uses: actions/checkout@v6
+actions/checkout,r5,.github/workflows/build-compose_self.yml,322,uses: actions/checkout@v6
+actions/checkout,x86,.github/workflows/build-compose_self.yml,99,uses: actions/checkout@v6
+actions/checkout,x86,.github/workflows/build-compose_self.yml,316,uses: actions/checkout@v6
+brvphoenix/luci-app-wrtbwmon,r2,scripts/lede.sh,221,github_partial_clone brvphoenix luci-app-wrtbwmon use_default_branch luci-app-wrtbwmon luci-app-wrtbwmon
+brvphoenix/luci-app-wrtbwmon,r5,scripts/immortal.sh,232,github_partial_clone brvphoenix luci-app-wrtbwmon use_default_branch luci-app-wrtbwmon luci-app-wrtbwmon
+brvphoenix/luci-app-wrtbwmon,x86,scripts/immortal.sh,233,github_partial_clone brvphoenix luci-app-wrtbwmon use_default_branch luci-app-wrtbwmon luci-app-wrtbwmon
+brvphoenix/wrtbwmon,r2,scripts/lede.sh,222,github_partial_clone brvphoenix wrtbwmon use_default_branch wrtbwmon wrtbwmon
+brvphoenix/wrtbwmon,r5,scripts/immortal.sh,233,github_partial_clone brvphoenix wrtbwmon use_default_branch wrtbwmon wrtbwmon
+brvphoenix/wrtbwmon,x86,scripts/immortal.sh,234,github_partial_clone brvphoenix wrtbwmon use_default_branch wrtbwmon wrtbwmon
+coolsnowwolf/lede,r2,workflow input,0,source option
+destan19/OpenAppFilter,r2,scripts/lede.sh,319,git clone --depth=1 https://github.com/destan19/OpenAppFilter
+destan19/OpenAppFilter,r5,scripts/immortal.sh,304,git clone --depth=1 https://github.com/destan19/OpenAppFilter
+destan19/OpenAppFilter,x86,scripts/immortal.sh,305,git clone --depth=1 https://github.com/destan19/OpenAppFilter
+docker/build-push-action,r2,.github/workflows/build-compose_self.yml,268,uses: docker/build-push-action@v7
+docker/build-push-action,r5,.github/workflows/build-compose_self.yml,283,uses: docker/build-push-action@v7
+docker/build-push-action,x86,.github/workflows/build-compose_self.yml,277,uses: docker/build-push-action@v7
+docker/login-action,r2,.github/workflows/build-compose_self.yml,163,uses: docker/login-action@v4
+docker/login-action,r5,.github/workflows/build-compose_self.yml,144,uses: docker/login-action@v4
+docker/login-action,x86,.github/workflows/build-compose_self.yml,136,uses: docker/login-action@v4
+friendlyarm/friendlywrt,r2,scripts/r2s.sh,34,wget -P target/linux/rockchip/armv8/base-files/etc/init.d/ https://github.com/friendlyarm/friendlywrt/raw/master-v19.07.1/target/linux/rockchip-rk3328/base-files/etc/init.d/fa-rk3328-pwmfan
+friendlyarm/friendlywrt,r2,scripts/r2s.sh,35,wget -P target/linux/rockchip/armv8/base-files/usr/bin/ https://github.com/friendlyarm/friendlywrt/raw/master-v19.07.1/target/linux/rockchip-rk3328/base-files/usr/bin/start-rk3328-pwm-fan.sh
+friendlyarm/friendlywrt,r2,scripts/r2s.sh,36,wget -P target/linux/rockchip/armv8/base-files/etc/rc.d/ https://github.com/friendlyarm/friendlywrt/raw/master-v19.07.1/target/linux/rockchip-rk3328/base-files/etc/rc.d/S96fa-rk3328-pwmfan
+fw876/helloworld,r2,scripts/lede.sh,170,git clone --depth=1 https://github.com/fw876/helloworld
+fw876/helloworld,r5,scripts/immortal.sh,160,git clone --depth=1 https://github.com/fw876/helloworld
+fw876/helloworld,x86,scripts/immortal.sh,160,git clone --depth=1 https://github.com/fw876/helloworld
+gdy666/luci-app-lucky,r2,scripts/lede.sh,253,git clone --depth=1 https://github.com/gdy666/luci-app-lucky
+gdy666/luci-app-lucky,r5,scripts/immortal.sh,259,git clone --depth=1 https://github.com/gdy666/luci-app-lucky
+gdy666/luci-app-lucky,x86,scripts/immortal.sh,260,git clone --depth=1 https://github.com/gdy666/luci-app-lucky
+geekyeggo/delete-artifact,r2,.github/workflows/build-compose_self.yml,562,uses: geekyeggo/delete-artifact@v6
+immortalwrt/immortalwrt,r5,workflow input,0,source option
+immortalwrt/immortalwrt,x86,workflow input,0,source option
+immortalwrt/luci,r2,scripts/lede.sh,302,github_partial_clone immortalwrt luci master applications/luci-app-ustreamer ../../customfeeds/luci/applications/luci-app-ustreamer
+immortalwrt/luci,r2,scripts/hook-feeds.sh,50,"clone_and_cleanup ""luci/applications/luci-app-eqos"" ""immortalwrt"" ""luci"" ""use_default_branch"" ""applications/luci-app-eqos"" ""luci/applications/luci-app-eqos"""
+immortalwrt/luci,r2,scripts/hook-feeds.sh,53,"clone_and_cleanup ""luci/applications/luci-app-softethervpn"" ""immortalwrt"" ""luci"" ""use_default_branch"" ""applications/luci-app-softethervpn"" ""luci/applications/luci-app-softethervpn"""
+immortalwrt/luci,r2,scripts/hook-feeds.sh,56,"clone_and_cleanup ""luci/protocols/luci-proto-modemmanager"" ""immortalwrt"" ""luci"" ""use_default_branch"" ""protocols/luci-proto-modemmanager"" ""luci/protocols/luci-proto-modemmanager"""
+immortalwrt/luci,r2,scripts/hook-feeds.sh,59,"clone_and_cleanup ""luci/applications/luci-app-dufs"" ""immortalwrt"" ""luci"" ""use_default_branch"" ""applications/luci-app-dufs"" ""luci/applications/luci-app-dufs"""
+immortalwrt/luci,r2,scripts/hook-feeds.sh,70,"clone_and_cleanup ""luci/applications/luci-app-minieap"" ""immortalwrt"" ""luci"" ""use_default_branch"" ""applications/luci-app-minieap"" ""luci/applications/luci-app-minieap"""
+immortalwrt/luci,r5,.github/workflows/build-compose_self.yml,182,git clone --depth=1 -b ${{ inputs.openwrt_branch }} https://github.com/immortalwrt/luci customfeeds/luci
+immortalwrt/luci,r5,scripts/immortal.sh,157,github_partial_clone immortalwrt luci master applications/luci-app-ustreamer ../../customfeeds/luci/applications/luci-app-ustreamer
+immortalwrt/luci,x86,.github/workflows/build-compose_self.yml,174,git clone --depth=1 -b ${{ inputs.openwrt_branch }} https://github.com/immortalwrt/luci customfeeds/luci
+immortalwrt/luci,x86,scripts/immortal.sh,157,github_partial_clone immortalwrt luci master applications/luci-app-ustreamer ../../customfeeds/luci/applications/luci-app-ustreamer
+immortalwrt/openwrt-tmate,r2,scripts/hook-feeds.sh,63,git clone --depth=1 https://github.com/immortalwrt/openwrt-tmate
+immortalwrt/packages,r2,scripts/lede.sh,303,github_partial_clone immortalwrt packages master multimedia/ustreamer ../../customfeeds/packages/multimedia/ustreamer
+immortalwrt/packages,r2,scripts/lede.sh,369,github_partial_clone immortalwrt packages openwrt-24.10 net/pandownload-fake-server pandownload-fake-server || exit 1
+immortalwrt/packages,r2,scripts/hook-feeds.sh,66,"clone_and_cleanup ""packages/admin/gotop"" ""immortalwrt"" ""packages"" ""use_default_branch"" ""admin/gotop"" ""packages/admin/gotop"""
+immortalwrt/packages,r2,scripts/hook-feeds.sh,69,"clone_and_cleanup ""packages/net/minieap"" ""immortalwrt"" ""packages"" ""use_default_branch"" ""net/minieap"" ""packages/net/minieap"""
+immortalwrt/packages,r2,scripts/hook-feeds.sh,76,"clone_and_cleanup ""packages/net/adguardhome"" ""immortalwrt"" ""packages"" ""use_default_branch"" ""net/adguardhome"" ""packages/net/adguardhome"""
+immortalwrt/packages,r5,.github/workflows/build-compose_self.yml,181,git clone --depth=1 -b ${{ inputs.openwrt_branch }} https://github.com/immortalwrt/packages customfeeds/packages
+immortalwrt/packages,x86,.github/workflows/build-compose_self.yml,173,git clone --depth=1 -b ${{ inputs.openwrt_branch }} https://github.com/immortalwrt/packages customfeeds/packages
+jerrykuku/lua-maxminddb,r2,scripts/lede.sh,177,git clone --depth=1 https://github.com/jerrykuku/lua-maxminddb.git
+jerrykuku/luci-theme-argon,r2,scripts/lede.sh,239,git clone --depth=1 https://github.com/jerrykuku/luci-theme-argon
+jerrykuku/luci-theme-argon,r5,scripts/immortal.sh,245,git clone --depth=1 https://github.com/jerrykuku/luci-theme-argon
+jerrykuku/luci-theme-argon,x86,scripts/immortal.sh,246,git clone --depth=1 https://github.com/jerrykuku/luci-theme-argon
+linkease/istore,r5,scripts/immortal.sh,90,git clone --depth=1 https://github.com/linkease/istore
+linkease/istore,x86,scripts/immortal.sh,90,git clone --depth=1 https://github.com/linkease/istore
+linkease/nas-packages,r2,scripts/lede.sh,203,github_partial_clone linkease nas-packages     use_default_branch network/services/ddnsto  ddnsto
+linkease/nas-packages,r2,scripts/lede.sh,208,github_partial_clone linkease nas-packages     use_default_branch network/services/linkease            linkease
+linkease/nas-packages,r2,scripts/lede.sh,209,github_partial_clone linkease nas-packages     use_default_branch network/services/linkease-common-bin linkease-common-bin
+linkease/nas-packages,r5,scripts/immortal.sh,203,github_partial_clone linkease nas-packages     use_default_branch network/services/ddnsto  ddnsto
+linkease/nas-packages,r5,scripts/immortal.sh,208,github_partial_clone linkease nas-packages     use_default_branch network/services/linkease            linkease
+linkease/nas-packages,r5,scripts/immortal.sh,209,github_partial_clone linkease nas-packages     use_default_branch network/services/linkease-common-bin linkease-common-bin
+linkease/nas-packages,x86,scripts/immortal.sh,204,github_partial_clone linkease nas-packages     use_default_branch network/services/ddnsto  ddnsto
+linkease/nas-packages,x86,scripts/immortal.sh,209,github_partial_clone linkease nas-packages     use_default_branch network/services/linkease            linkease
+linkease/nas-packages,x86,scripts/immortal.sh,210,github_partial_clone linkease nas-packages     use_default_branch network/services/linkease-common-bin linkease-common-bin
+linkease/nas-packages-luci,r2,scripts/lede.sh,204,github_partial_clone linkease nas-packages-luci use_default_branch luci/luci-app-ddnsto    luci-app-ddnsto
+linkease/nas-packages-luci,r2,scripts/lede.sh,210,github_partial_clone linkease nas-packages-luci use_default_branch luci/luci-app-linkease        luci-app-linkease
+linkease/nas-packages-luci,r2,scripts/lede.sh,211,github_partial_clone linkease nas-packages-luci use_default_branch luci/luci-lib-linkeasefile    luci-lib-linkeasefile
+linkease/nas-packages-luci,r5,scripts/immortal.sh,204,github_partial_clone linkease nas-packages-luci use_default_branch luci/luci-app-ddnsto    luci-app-ddnsto
+linkease/nas-packages-luci,r5,scripts/immortal.sh,210,github_partial_clone linkease nas-packages-luci use_default_branch luci/luci-app-linkease        luci-app-linkease
+linkease/nas-packages-luci,r5,scripts/immortal.sh,211,github_partial_clone linkease nas-packages-luci use_default_branch luci/luci-lib-linkeasefile    luci-lib-linkeasefile
+linkease/nas-packages-luci,x86,scripts/immortal.sh,205,github_partial_clone linkease nas-packages-luci use_default_branch luci/luci-app-ddnsto    luci-app-ddnsto
+linkease/nas-packages-luci,x86,scripts/immortal.sh,211,github_partial_clone linkease nas-packages-luci use_default_branch luci/luci-app-linkease        luci-app-linkease
+linkease/nas-packages-luci,x86,scripts/immortal.sh,212,github_partial_clone linkease nas-packages-luci use_default_branch luci/luci-lib-linkeasefile    luci-lib-linkeasefile
+messense/aliyundrive-webdav,r2,scripts/lede.sh,324,github_partial_clone messense aliyundrive-webdav use_default_branch openwrt/aliyundrive-webdav aliyundrive-webdav
+messense/aliyundrive-webdav,r2,scripts/lede.sh,325,github_partial_clone messense aliyundrive-webdav use_default_branch openwrt/luci-app-aliyundrive-webdav luci-app-aliyundrive-webdav
+messense/aliyundrive-webdav,r5,scripts/immortal.sh,309,github_partial_clone messense aliyundrive-webdav use_default_branch openwrt/aliyundrive-webdav aliyundrive-webdav
+messense/aliyundrive-webdav,r5,scripts/immortal.sh,310,github_partial_clone messense aliyundrive-webdav use_default_branch openwrt/luci-app-aliyundrive-webdav luci-app-aliyundrive-webdav
+messense/aliyundrive-webdav,x86,scripts/immortal.sh,310,github_partial_clone messense aliyundrive-webdav use_default_branch openwrt/aliyundrive-webdav aliyundrive-webdav
+messense/aliyundrive-webdav,x86,scripts/immortal.sh,311,github_partial_clone messense aliyundrive-webdav use_default_branch openwrt/luci-app-aliyundrive-webdav luci-app-aliyundrive-webdav
+nikkinikki-org/OpenWrt-nikki,r5,scripts/immortal.sh,89,git clone --depth=1 https://github.com/nikkinikki-org/OpenWrt-nikki
+nikkinikki-org/OpenWrt-nikki,x86,scripts/immortal.sh,89,git clone --depth=1 https://github.com/nikkinikki-org/OpenWrt-nikki
+ohmyzsh/ohmyzsh,r2,scripts/preset-terminal-tools.sh,15,git clone https://github.com/ohmyzsh/ohmyzsh ./.oh-my-zsh
+ohmyzsh/ohmyzsh,r5,scripts/preset-terminal-tools.sh,15,git clone https://github.com/ohmyzsh/ohmyzsh ./.oh-my-zsh
+ohmyzsh/ohmyzsh,x86,scripts/preset-terminal-tools.sh,15,git clone https://github.com/ohmyzsh/ohmyzsh ./.oh-my-zsh
+openwrt/packages,r2,scripts/lede.sh,389,github_partial_clone openwrt packages use_default_branch libs/libssh libssh
+openwrt/packages,r2,scripts/hook-feeds.sh,73,"clone_and_cleanup ""packages/utils/watchcat"" ""openwrt"" ""packages"" ""use_default_branch"" ""utils/watchcat"" ""packages/utils/watchcat"""
+ophub/delete-releases-workflows,r2,.github/workflows/build-compose_self.yml,551,uses: ophub/delete-releases-workflows@main
+ophub/delete-releases-workflows,r5,.github/workflows/build-compose_self.yml,549,uses: ophub/delete-releases-workflows@main
+ophub/delete-releases-workflows,x86,.github/workflows/build-compose_self.yml,552,uses: ophub/delete-releases-workflows@main
+pymumu/luci-app-smartdns,r2,scripts/hook-feeds.sh,84,git clone --depth=1 https://github.com/pymumu/luci-app-smartdns luci/applications/luci-app-smartdns
+pymumu/luci-app-smartdns,r5,scripts/immortal.sh,290,git clone --depth=1 https://github.com/pymumu/luci-app-smartdns
+pymumu/luci-app-smartdns,x86,scripts/immortal.sh,291,git clone --depth=1 https://github.com/pymumu/luci-app-smartdns
+rufengsuixing/luci-app-onliner,r2,scripts/lede.sh,215,git clone --depth=1 https://github.com/rufengsuixing/luci-app-onliner
+rufengsuixing/luci-app-onliner,r5,scripts/immortal.sh,196,git clone --depth=1 https://github.com/rufengsuixing/luci-app-onliner
+rufengsuixing/luci-app-onliner,x86,scripts/immortal.sh,197,git clone --depth=1 https://github.com/rufengsuixing/luci-app-onliner
+sbwml/feeds_packages_net_zerotier,r2,scripts/lede.sh,292,git clone --depth=1 https://github.com/sbwml/feeds_packages_net_zerotier.git ../../customfeeds/packages/net/zerotier
+sbwml/feeds_packages_net_zerotier,r5,scripts/immortal.sh,150,git clone --depth=1 https://github.com/sbwml/feeds_packages_net_zerotier.git ../../customfeeds/packages/net/zerotier
+sbwml/feeds_packages_net_zerotier,x86,scripts/immortal.sh,150,git clone --depth=1 https://github.com/sbwml/feeds_packages_net_zerotier.git ../../customfeeds/packages/net/zerotier
+sbwml/luci-app-diskman,r2,scripts/lede.sh,270,git clone --depth=1 https://github.com/sbwml/luci-app-diskman
+sbwml/luci-app-diskman,r5,scripts/immortal.sh,272,git clone --depth=1 https://github.com/sbwml/luci-app-diskman
+sbwml/luci-app-diskman,x86,scripts/immortal.sh,279,git clone --depth=1 https://github.com/sbwml/luci-app-diskman
+sbwml/luci-app-dockerman,r2,scripts/lede.sh,89,git clone --depth=1 -b openwrt-24.10 https://github.com/sbwml/luci-app-dockerman.git
+sbwml/luci-app-dockerman,r5,scripts/immortal.sh,84,git clone --depth=1 https://github.com/sbwml/luci-app-dockerman.git feeds/luci/applications/luci-app-dockerman
+sbwml/luci-app-dockerman,x86,scripts/immortal.sh,84,git clone --depth=1 https://github.com/sbwml/luci-app-dockerman.git feeds/luci/applications/luci-app-dockerman
+sbwml/luci-app-mosdns,r2,scripts/lede.sh,167,git clone --depth=1 https://github.com/sbwml/luci-app-mosdns
+sbwml/luci-app-mosdns,r5,scripts/immortal.sh,140,git clone --depth=1 https://github.com/sbwml/luci-app-mosdns
+sbwml/luci-app-mosdns,x86,scripts/immortal.sh,140,git clone --depth=1 https://github.com/sbwml/luci-app-mosdns
+sbwml/luci-app-openlist2,r2,scripts/lede.sh,258,git clone --depth=1 https://github.com/sbwml/luci-app-openlist2
+sbwml/luci-app-openlist2,r5,scripts/immortal.sh,266,git clone --depth=1 https://github.com/sbwml/luci-app-openlist2
+sbwml/luci-app-openlist2,x86,scripts/immortal.sh,267,git clone --depth=1 https://github.com/sbwml/luci-app-openlist2
+sbwml/luci-app-qbittorrent,r2,scripts/lede.sh,266,git clone --depth=1 https://github.com/sbwml/luci-app-qbittorrent
+sbwml/luci-app-qbittorrent,r5,scripts/immortal.sh,278,git clone --depth=1 https://github.com/sbwml/luci-app-qbittorrent
+sbwml/luci-app-qbittorrent,x86,scripts/immortal.sh,275,git clone --depth=1 https://github.com/sbwml/luci-app-qbittorrent
+sbwml/luci-app-quickfile,r2,scripts/lede.sh,278,git clone --depth=1 https://github.com/sbwml/luci-app-quickfile
+sbwml/luci-app-quickfile,r5,scripts/immortal.sh,286,git clone --depth=1 https://github.com/sbwml/luci-app-quickfile
+sbwml/luci-app-quickfile,x86,scripts/immortal.sh,287,git clone --depth=1 https://github.com/sbwml/luci-app-quickfile
+sbwml/luci-app-ramfree,r2,scripts/lede.sh,277,git clone --depth=1 https://github.com/sbwml/luci-app-ramfree
+sbwml/luci-app-ramfree,r5,scripts/immortal.sh,285,git clone --depth=1 https://github.com/sbwml/luci-app-ramfree
+sbwml/luci-app-ramfree,x86,scripts/immortal.sh,286,git clone --depth=1 https://github.com/sbwml/luci-app-ramfree
+sbwml/openwrt_pkgs,r2,scripts/lede.sh,112,github_partial_clone sbwml openwrt_pkgs use_default_branch luci-app-socat luci-app-socat
+sbwml/openwrt_pkgs,r2,scripts/lede.sh,293,github_partial_clone sbwml openwrt_pkgs use_default_branch luci-app-zerotier luci-app-zerotier
+sbwml/openwrt_pkgs,r5,scripts/immortal.sh,112,github_partial_clone sbwml openwrt_pkgs use_default_branch luci-app-socat luci-app-socat
+sbwml/openwrt_pkgs,r5,scripts/immortal.sh,151,github_partial_clone sbwml openwrt_pkgs use_default_branch luci-app-zerotier luci-app-zerotier
+sbwml/openwrt_pkgs,x86,scripts/immortal.sh,115,github_partial_clone sbwml openwrt_pkgs use_default_branch luci-app-socat luci-app-socat
+sbwml/openwrt_pkgs,x86,scripts/immortal.sh,151,github_partial_clone sbwml openwrt_pkgs use_default_branch luci-app-zerotier luci-app-zerotier
+sbwml/packages_lang_golang,r2,scripts/lede.sh,69,git clone https://github.com/sbwml/packages_lang_golang feeds/packages/lang/golang
+sbwml/packages_lang_golang,r5,scripts/immortal.sh,65,git clone https://github.com/sbwml/packages_lang_golang feeds/packages/lang/golang
+sbwml/packages_lang_golang,x86,scripts/immortal.sh,65,git clone https://github.com/sbwml/packages_lang_golang feeds/packages/lang/golang
+sbwml/packages_lang_rust,r5,scripts/immortal.sh,69,git clone --depth=1 https://github.com/sbwml/packages_lang_rust feeds/packages/lang/rust
+sbwml/packages_lang_rust,x86,scripts/immortal.sh,69,git clone --depth=1 https://github.com/sbwml/packages_lang_rust feeds/packages/lang/rust
+sbwml/packages_utils_containerd,r2,scripts/lede.sh,84,git clone --depth=1 https://github.com/sbwml/packages_utils_containerd.git feeds/packages/utils/containerd
+sbwml/packages_utils_containerd,r5,scripts/immortal.sh,80,git clone --depth=1 https://github.com/sbwml/packages_utils_containerd.git feeds/packages/utils/containerd
+sbwml/packages_utils_containerd,x86,scripts/immortal.sh,80,git clone --depth=1 https://github.com/sbwml/packages_utils_containerd.git feeds/packages/utils/containerd
+sbwml/packages_utils_docker,r2,scripts/lede.sh,81,git clone --depth=1 https://github.com/sbwml/packages_utils_docker.git feeds/packages/utils/docker
+sbwml/packages_utils_docker,r5,scripts/immortal.sh,77,git clone --depth=1 https://github.com/sbwml/packages_utils_docker.git feeds/packages/utils/docker
+sbwml/packages_utils_docker,x86,scripts/immortal.sh,77,git clone --depth=1 https://github.com/sbwml/packages_utils_docker.git feeds/packages/utils/docker
+sbwml/packages_utils_dockerd,r2,scripts/lede.sh,82,git clone --depth=1 https://github.com/sbwml/packages_utils_dockerd.git feeds/packages/utils/dockerd
+sbwml/packages_utils_dockerd,r5,scripts/immortal.sh,78,git clone --depth=1 https://github.com/sbwml/packages_utils_dockerd.git feeds/packages/utils/dockerd
+sbwml/packages_utils_dockerd,x86,scripts/immortal.sh,78,git clone --depth=1 https://github.com/sbwml/packages_utils_dockerd.git feeds/packages/utils/dockerd
+sbwml/packages_utils_runc,r2,scripts/lede.sh,83,git clone --depth=1 https://github.com/sbwml/packages_utils_runc.git feeds/packages/utils/runc
+sbwml/packages_utils_runc,r5,scripts/immortal.sh,79,git clone --depth=1 https://github.com/sbwml/packages_utils_runc.git feeds/packages/utils/runc
+sbwml/packages_utils_runc,x86,scripts/immortal.sh,79,git clone --depth=1 https://github.com/sbwml/packages_utils_runc.git feeds/packages/utils/runc
+sirpdboy/luci-app-poweroffdevice,r2,scripts/lede.sh,310,git clone --depth=1 https://github.com/sirpdboy/luci-app-poweroffdevice
+sirpdboy/luci-app-poweroffdevice,r5,scripts/immortal.sh,236,git clone --depth=1 https://github.com/sirpdboy/luci-app-poweroffdevice
+sirpdboy/luci-app-poweroffdevice,x86,scripts/immortal.sh,237,git clone --depth=1 https://github.com/sirpdboy/luci-app-poweroffdevice
+sirpdboy/luci-app-taskplan,r2,scripts/lede.sh,154,git clone --depth=1 https://github.com/sirpdboy/luci-app-taskplan
+sirpdboy/luci-app-taskplan,r5,scripts/immortal.sh,127,git clone --depth=1 https://github.com/sirpdboy/luci-app-taskplan
+sirpdboy/luci-app-taskplan,x86,scripts/immortal.sh,127,git clone --depth=1 https://github.com/sirpdboy/luci-app-taskplan
+sirpdboy/netspeedtest,r2,scripts/lede.sh,150,git clone --depth=1 https://github.com/sirpdboy/netspeedtest
+sirpdboy/netspeedtest,r5,scripts/immortal.sh,123,git clone --depth=1 https://github.com/sirpdboy/netspeedtest
+sirpdboy/netspeedtest,x86,scripts/immortal.sh,123,git clone --depth=1 https://github.com/sirpdboy/netspeedtest
+softprops/action-gh-release,r2,.github/workflows/build-compose_self.yml,539,uses: softprops/action-gh-release@v3
+softprops/action-gh-release,r5,.github/workflows/build-compose_self.yml,537,uses: softprops/action-gh-release@v3
+softprops/action-gh-release,x86,.github/workflows/build-compose_self.yml,540,uses: softprops/action-gh-release@v3
+sundaqiang/openwrt-packages,r2,scripts/lede.sh,307,github_partial_clone sundaqiang openwrt-packages use_default_branch luci-app-wolplus luci-app-wolplus
+sundaqiang/openwrt-packages,r5,scripts/immortal.sh,299,github_partial_clone sundaqiang openwrt-packages use_default_branch luci-app-wolplus luci-app-wolplus
+sundaqiang/openwrt-packages,x86,scripts/immortal.sh,300,github_partial_clone sundaqiang openwrt-packages use_default_branch luci-app-wolplus luci-app-wolplus
+timsaya/luci-app-bandix,r2,scripts/lede.sh,314,git clone --depth=1 https://github.com/timsaya/luci-app-bandix
+timsaya/luci-app-bandix,r5,scripts/immortal.sh,240,git clone --depth=1 https://github.com/timsaya/luci-app-bandix
+timsaya/luci-app-bandix,x86,scripts/immortal.sh,241,git clone --depth=1 https://github.com/timsaya/luci-app-bandix
+timsaya/openwrt-bandix,r2,scripts/lede.sh,313,git clone --depth=1 https://github.com/timsaya/openwrt-bandix
+timsaya/openwrt-bandix,r5,scripts/immortal.sh,239,git clone --depth=1 https://github.com/timsaya/openwrt-bandix
+timsaya/openwrt-bandix,x86,scripts/immortal.sh,240,git clone --depth=1 https://github.com/timsaya/openwrt-bandix
+tindy2013/openwrt-subconverter,r2,scripts/lede.sh,248,git clone --depth=1 https://github.com/tindy2013/openwrt-subconverter
+tindy2013/openwrt-subconverter,r5,scripts/immortal.sh,254,git clone --depth=1 https://github.com/tindy2013/openwrt-subconverter
+tindy2013/openwrt-subconverter,x86,scripts/immortal.sh,255,git clone --depth=1 https://github.com/tindy2013/openwrt-subconverter
+tty228/luci-app-wechatpush,r2,scripts/lede.sh,226,git clone --depth=1 https://github.com/tty228/luci-app-wechatpush.git
+tty228/luci-app-wechatpush,r5,scripts/immortal.sh,198,git clone --depth=1 https://github.com/tty228/luci-app-wechatpush.git
+tty228/luci-app-wechatpush,x86,scripts/immortal.sh,199,git clone --depth=1 https://github.com/tty228/luci-app-wechatpush.git
+urfave/cli,r5,scripts/immortal.sh,82,sed -i 's|^GO_PKG_INSTALL_EXTRA:=|GO_PKG_INSTALL_EXTRA:=vendor/github.com/urfave/cli/v3/autocomplete/ vendor/github.com/urfave/cli-docs/v3/.*[.]gotmpl |' \
+urfave/cli,x86,scripts/immortal.sh,82,sed -i 's|^GO_PKG_INSTALL_EXTRA:=|GO_PKG_INSTALL_EXTRA:=vendor/github.com/urfave/cli/v3/autocomplete/ vendor/github.com/urfave/cli-docs/v3/.*[.]gotmpl |' \
+urfave/cli-docs,r5,scripts/immortal.sh,82,sed -i 's|^GO_PKG_INSTALL_EXTRA:=|GO_PKG_INSTALL_EXTRA:=vendor/github.com/urfave/cli/v3/autocomplete/ vendor/github.com/urfave/cli-docs/v3/.*[.]gotmpl |' \
+urfave/cli-docs,x86,scripts/immortal.sh,82,sed -i 's|^GO_PKG_INSTALL_EXTRA:=|GO_PKG_INSTALL_EXTRA:=vendor/github.com/urfave/cli/v3/autocomplete/ vendor/github.com/urfave/cli-docs/v3/.*[.]gotmpl |' \
+vernesong/OpenClash,r2,scripts/preset-clash-core.sh,12,"CLASH_META_URL=""https://raw.githubusercontent.com/vernesong/OpenClash/core/master/meta/clash-linux-${1}.tar.gz"""
+vernesong/OpenClash,r2,scripts/preset-clash-core.sh,13,"CLASH_SMART_URL=""https://raw.githubusercontent.com/vernesong/OpenClash/core/master/smart/clash-linux-${1}.tar.gz"""
+vernesong/OpenClash,r2,scripts/lede.sh,185,github_partial_clone vernesong OpenClash use_default_branch luci-app-openclash luci-app-openclash
+vernesong/OpenClash,r5,scripts/preset-clash-core.sh,12,"CLASH_META_URL=""https://raw.githubusercontent.com/vernesong/OpenClash/core/master/meta/clash-linux-${1}.tar.gz"""
+vernesong/OpenClash,r5,scripts/preset-clash-core.sh,13,"CLASH_SMART_URL=""https://raw.githubusercontent.com/vernesong/OpenClash/core/master/smart/clash-linux-${1}.tar.gz"""
+vernesong/OpenClash,r5,scripts/immortal.sh,216,github_partial_clone vernesong OpenClash use_default_branch luci-app-openclash luci-app-openclash
+vernesong/OpenClash,x86,scripts/preset-clash-core.sh,12,"CLASH_META_URL=""https://raw.githubusercontent.com/vernesong/OpenClash/core/master/meta/clash-linux-${1}.tar.gz"""
+vernesong/OpenClash,x86,scripts/preset-clash-core.sh,13,"CLASH_SMART_URL=""https://raw.githubusercontent.com/vernesong/OpenClash/core/master/smart/clash-linux-${1}.tar.gz"""
+vernesong/OpenClash,x86,scripts/immortal.sh,217,github_partial_clone vernesong OpenClash use_default_branch luci-app-openclash luci-app-openclash
+ysc3839/luci-proto-minieap,r2,scripts/lede.sh,181,git clone --depth=1 https://github.com/ysc3839/luci-proto-minieap
+zsh-users/zsh-autosuggestions,r2,scripts/preset-terminal-tools.sh,18,git clone https://github.com/zsh-users/zsh-autosuggestions ./.oh-my-zsh/custom/plugins/zsh-autosuggestions
+zsh-users/zsh-autosuggestions,r5,scripts/preset-terminal-tools.sh,18,git clone https://github.com/zsh-users/zsh-autosuggestions ./.oh-my-zsh/custom/plugins/zsh-autosuggestions
+zsh-users/zsh-autosuggestions,x86,scripts/preset-terminal-tools.sh,18,git clone https://github.com/zsh-users/zsh-autosuggestions ./.oh-my-zsh/custom/plugins/zsh-autosuggestions
+zsh-users/zsh-completions,r2,scripts/preset-terminal-tools.sh,20,git clone https://github.com/zsh-users/zsh-completions ./.oh-my-zsh/custom/plugins/zsh-completions
+zsh-users/zsh-completions,r5,scripts/preset-terminal-tools.sh,20,git clone https://github.com/zsh-users/zsh-completions ./.oh-my-zsh/custom/plugins/zsh-completions
+zsh-users/zsh-completions,x86,scripts/preset-terminal-tools.sh,20,git clone https://github.com/zsh-users/zsh-completions ./.oh-my-zsh/custom/plugins/zsh-completions
+zsh-users/zsh-syntax-highlighting,r2,scripts/preset-terminal-tools.sh,19,git clone https://github.com/zsh-users/zsh-syntax-highlighting.git ./.oh-my-zsh/custom/plugins/zsh-syntax-highlighting
+zsh-users/zsh-syntax-highlighting,r5,scripts/preset-terminal-tools.sh,19,git clone https://github.com/zsh-users/zsh-syntax-highlighting.git ./.oh-my-zsh/custom/plugins/zsh-syntax-highlighting
+zsh-users/zsh-syntax-highlighting,x86,scripts/preset-terminal-tools.sh,19,git clone https://github.com/zsh-users/zsh-syntax-highlighting.git ./.oh-my-zsh/custom/plugins/zsh-syntax-highlighting

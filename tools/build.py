@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""OpenWrt-Builder: run from any directory, on Linux for actual builds."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from plan import ROOT, DATA, SCOPES, PRESETS, plan, render, symbols, packages
+import sources
+import assets
+
+GIB = 1024**3
+
+
+def run(cwd, *cmd, capture=False):
+    print("+", *[str(s)[:110] for s in cmd], file=sys.stderr, flush=True)
+    return subprocess.run(cmd,cwd=cwd,text=True,check=True,
+                          stdout=subprocess.PIPE if capture else None).stdout
+
+
+def digest(file):
+    h = hashlib.sha256()
+    with file.open("rb") as f:
+        for block in iter(lambda:f.read(1024*1024), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def fingerprint(g):
+    h = hashlib.sha256(render(g).encode())
+    for folder in ("tools","scripts","patches","locks","config","configs","profiles","data"):
+        for f in sorted((ROOT/folder).rglob("*")):
+            if f.is_file() and "__pycache__" not in f.parts:
+                h.update(str(f.relative_to(ROOT)).encode()+digest(f).encode())
+    h.update(digest(ROOT/"80_mount_root").encode())
+    h.update(json.dumps(sorted(g["devices"])).encode())
+    return h.hexdigest()
+
+
+def capacity(work, minimum):
+    paths = [work]
+    if "microsoft" in os.uname().release.lower():
+        host = Path(os.environ.get("OWRT_HOST_DRIVE","/mnt/d"))
+        if not host.is_mount():
+            raise SystemExit("Set OWRT_HOST_DRIVE to the mounted volume holding the WSL VHDX")
+        paths.append(host)
+    free = min(shutil.disk_usage(p).free for p in paths)/GIB
+    print(f"Available {free:.1f} GiB, required {minimum} GiB",file=sys.stderr)
+    if free < minimum:
+        raise SystemExit("Insufficient free space. No cache was deleted.")
+
+
+def prepare(g, tree):
+    distro, board = g["distro"],g["board"]
+    spec = DATA["distros"][distro]
+    os.environ.update(BOARD=board,BACKGROUND="x86.jpg" if board=="x86" else "bg1.jpg")
+    sources.export(spec["core"],tree,core=True)
+    target = tree/"target/linux"/board
+    recipe = (target/"Makefile").read_text()
+    if not re.search(r"^KERNEL_PATCHVER\s*:?=\s*"+re.escape(spec["kernel"])+r"\s*$",recipe,re.M):
+        raise ValueError("Unexpected kernel series. Review the lock.")
+    feeds = {k:spec[k] for k in ("packages","luci")}
+    if distro=="immortal":
+        feeds.update({k:"openwrt/"+k+"@openwrt-25.12" for k in ("routing","telephony","video")})
+    else:
+        feeds.update(routing="coolsnowwolf/routing",telephony="coolsnowwolf/telephony",video="coolsnowwolf/video")
+    for name, key in feeds.items():
+        sources.export(key, tree/"customfeeds"/name)
+    def script(name):
+        run(tree,"bash",ROOT/"scripts"/(name+".sh"))
+    if distro=="lede":
+        script("hook-feeds")
+        if "r2s" in g["devices"]:
+            for p in (ROOT/"data/patches-6.18").glob("*.patch"):
+                shutil.copy2(p,target/"patches-6.18"/p.name)
+    # Pre-link for legacy package replacements. Only index the final feeds.
+    (tree/"feeds").mkdir(exist_ok=True)
+    for name in feeds:
+        (tree/"feeds"/name).symlink_to(tree/"customfeeds"/name)
+    script(distro)
+    run(tree,sys.executable,ROOT/"patches/workarounds/tuic-client.py",tree)
+    if distro=="lede":
+        run(tree,sys.executable,ROOT/"patches/workarounds/fix-python-package-compat.py")
+    else:
+        run(tree,sys.executable,ROOT/"patches/workarounds/adguard_go.py",tree)
+    if distro=="immortal" and board=="x86":
+        p=target/"base-files/etc/board.d/02_network"
+        s=p.read_text()
+        if "default-string-default-string" not in s:
+            if s.count("roqos-roqos-core-rc10)")!=1:
+                raise ValueError("Review x86 board.d/02_network")
+            p.write_text(s.replace("roqos-roqos-core-rc10)","roqos-roqos-core-rc10|default-string-default-string)"))
+    for name in feeds:
+        (tree/"feeds"/name).unlink()
+    script("feeds_settings")
+    script("preset-terminal-tools")
+    (tree/".config").write_text(render(g))
+    with (tree.parent/(tree.name+"-defconfig.log")).open("w") as log:
+        subprocess.run(["make","defconfig"],cwd=tree,stdout=log,stderr=subprocess.STDOUT,check=True)
+    report=tree.parent/(tree.name+"-defconfig.log")
+    diagnostics=[s for s in report.read_text(errors="replace").splitlines()
+                 if "error:" in s.lower() or "does not exist" in s]
+    if diagnostics:
+        print(f"Review {len(diagnostics)} Kconfig diagnostics in {report}",file=sys.stderr)
+        print("\n".join(diagnostics[:20]),file=sys.stderr)
+    check_config(g,tree)
+
+
+def check_config(g, tree):
+    c=symbols((tree/".config").read_text())
+    required=["USE_APK","IB","IB_STANDALONE","TARGET_ROOTFS_EXT4FS","TARGET_ROOTFS_SQUASHFS",
+              "PACKAGE_luci-app-openclash","PACKAGE_smartdns","PACKAGE_zsh"]
+    if any(i["version"]=="docker" for i in g["images"]):
+        required.extend(["PACKAGE_dockerd","PACKAGE_docker-compose"])
+    if len(g["devices"])>1:
+        required.extend(["TARGET_MULTI_PROFILE","TARGET_PER_DEVICE_ROOTFS"])
+    if g["board"]=="x86":
+        required.append("GRUB_EFI_IMAGES")
+    required.extend(k for k in symbols(render(g)) if "_DEVICE_" in k and k.endswith(tuple(d["profile"] for d in g["devices"].values())))
+    required.append("PACKAGE_firewall4")
+    missing=[k for k in required if c.get(k)!="y"]
+    for dev in g["devices"].values():
+        for pkg in dev["drivers"]:
+            if c.get("PACKAGE_"+pkg) not in ("y","m"):
+                missing.append(pkg)
+    if missing:
+        raise ValueError("Lost Kconfig selections: "+str(missing))
+
+
+def inventory(path):
+    names=set()
+    for line in path.read_text().splitlines():
+        name=line.split(" - ",1)[0]
+        if not re.fullmatch(r"[a-zA-Z0-9_+.-]+",name) or name.startswith("-"):
+            raise ValueError("Unexpected manifest entry")
+        names.add(name)
+    if "kernel" not in names:
+        raise ValueError("Missing kernel")
+    return names
+
+
+def outputs(g, tree):
+    dest=tree/"bin/targets"/g["board"]/g["sub"]
+    ib, = dest.glob("*imagebuilder*.tar.*")
+    files=[ib,dest/"config.buildinfo",tree/".config"]
+    for d in g["devices"].values():
+        matches=list(dest.glob("*-"+d["profile"]+".manifest"))
+        if not matches:  # a multi-profile world build may have one common manifest
+            matches=list(dest.glob("*.manifest"))
+        manifest, = matches
+        files.append(manifest)
+    return files
+
+
+def overlay(g, device, tree, root):
+    d=g["devices"][device]
+    shutil.copytree(tree/"files",root,symlinks=True)
+    defaults=root/"etc/uci-defaults/99-builder"
+    defaults.parent.mkdir(parents=True,exist_ok=True)
+    # Preserve custom LAN addresses and hostnames during sysupgrade.
+    defaults.write_text(f"""#!/bin/sh
+case "$(uci -q get network.lan.ipaddr)" in
+    192.168.1.1|192.168.1.1/24) uci set network.lan.ipaddr='{d["ip"]}' ;;
+esac
+case "$(uci -q get system.@system[0].hostname)" in
+    OpenWrt|ImmortalWrt|LEDE) uci set system.@system[0].hostname='{d["host"]}' ;;
+esac
+[ ! -d /www/luci-static/argon ] || uci set luci.main.mediaurlbase='/luci-static/argon'
+exit 0
+""")
+    defaults.chmod(0o755)
+    (root/"etc/banner").write_text(d["host"]+" / "+device+"\n")
+    assets.install(root,"amd64-v2" if device=="x86" else "arm64",device)
+
+
+def image(g, item, tree, files, out):
+    device=item["device"]
+    d=g["devices"][device]
+    base=files[3+list(g["devices"]).index(device)]
+    names=inventory(base)
+    chosen=packages(item,names)
+    # The IB already supplies its kernel, libc and base-files pins.
+    args=[p for p in chosen if p not in ("kernel","base-files","libc")]
+    args+=sorted(set(d["drivers"])-names)
+    args+=["-"+p for p in sorted(set(item["omit"]) | (names-set(chosen)))]
+    must=set(d["drivers"])|{"luci-app-openclash","smartdns","firewall4","zsh"}
+    if item["version"]=="docker":
+        must.update(["docker","dockerd","containerd","runc","docker-compose","luci-app-dockerman"])
+    capacity(tree,15)
+    with tempfile.TemporaryDirectory(dir=tree.parent) as tmp:
+        tmp=Path(tmp)
+        run(tmp,"tar","-xf",files[0])
+        ib, = tmp.glob("*imagebuilder*")
+        info=run(ib,"make","info",capture=True)
+        if d["profile"] not in info:
+            raise ValueError("Profile not present in ImageBuilder")
+        overlay(g,device,tree,tmp/"overlay")
+        params=["PROFILE="+d["profile"],"PACKAGES="+" ".join(args)]
+        expected=run(ib,"make","-s","manifest",*params,capture=True)
+        (out/"expected.txt").write_text(expected)
+        run(ib,"make","image",*params,"FILES="+str(tmp/"overlay"),
+            "BIN_DIR="+str(tmp/"images"),"ROOTFS_PARTSIZE="+str(d["size"]))
+        images=tmp/"images"
+        manifest, = images.glob("*.manifest")
+        actual=inventory(manifest)
+        expected_names=inventory(out/"expected.txt")
+        if expected_names!=actual:
+            raise ValueError(f"Unexpected image contents: {expected_names ^ actual}")
+        missing=(must|set(chosen))-actual
+        forbidden=actual & set(item["omit"])
+        if item["zh_only"]:
+            forbidden.update(p for p in actual if p.startswith("luci-i18n-") and not p.endswith("-zh-cn"))
+        if missing or forbidden:
+            raise ValueError(f"Missing {missing}, forbidden {forbidden}")
+        shutil.copy2(manifest,out/"installed.manifest")
+        for fs in ("ext4","squashfs"):
+            kind="combined-efi" if device=="x86" else "sysupgrade"
+            img, = images.glob(f"*-{fs}-{kind}.img.gz")
+            run(images,"gzip","-t",img)
+            shutil.copy2(img,out/(item["name"]+"-"+fs+"-"+kind+".img.gz"))
+        shutil.copy2(files[1],out/"config.buildinfo")
+        shutil.copy2(tree.parent/(tree.name+"-defconfig.log"),out/"defconfig.log")
+        (out/"profile.json").write_text(json.dumps(item,indent=2))
+        (out/"sha256sums").write_text("".join(digest(f)+"  "+f.name+"\n" for f in sorted(out.iterdir())))
+
+
+def execute(g,a,work):
+    if a.stage=="prepare":
+        capacity(work,15)
+        tree=Path(tempfile.mkdtemp(dir=work,prefix="check-"+g["id"]+"-"))/"openwrt"
+        os.environ["TREE"]=str(tree)
+        prepare(g,tree)
+        print("Prepared:",tree)
+        return
+    key=fingerprint(g)
+    group=work/g["id"]
+    group.mkdir(exist_ok=True)
+    ref=group/(key+".json")
+    if a.stage=="image" and not ref.exists():
+        larger=dict(g,images=[*g["images"],{"version":"docker"}])
+        key=fingerprint(larger)
+        ref=group/(key+".json")
+    if a.mode=="clean" or not ref.exists():
+        if a.stage=="image":
+            raise SystemExit("No compatible successful pool")
+        capacity(work,110)
+        tree=Path(tempfile.mkdtemp(dir=group,prefix="pool-"))/"openwrt"
+        os.environ["TREE"]=str(tree)
+        prepare(g,tree)
+        meta={"path":str(tree),"key":key}
+    else:
+        meta=json.loads(ref.read_text())
+        tree=Path(meta["path"]).resolve()
+        if group.resolve() not in tree.parents or meta["key"]!=key:
+            raise ValueError("Invalid pool path")
+        os.environ["TREE"]=str(tree)
+        check_config(g,tree)
+        if any(digest(tree/f)!=h for f,h in meta["hashes"].items()):
+            raise ValueError("Pool modified, use clean")
+    if a.stage!="image":
+        capacity(work,25)
+        if ref.exists() and a.mode=="incremental":
+            ref.unlink()  # interrupted jobs cannot be reused as complete
+        run(tree,"make","download","-j8")
+        run(tree,"make","-j"+str(a.jobs),"world")
+        run(tree,"make","diffconfig")
+        meta["hashes"]={str(f.relative_to(tree)):digest(f) for f in outputs(g,tree)}
+        temp=ref.with_suffix(".tmp")
+        temp.write_text(json.dumps(meta,indent=2))
+        temp.replace(ref)
+    if a.stage=="pool":
+        return
+    out=Path(tempfile.mkdtemp(prefix=g["id"]+"-"+key[:10]+"-",dir=work/"out"))
+    for item in g["images"]:
+        folder=out/item["name"]
+        folder.mkdir()
+        image(g,item,tree,outputs(g,tree),folder)
+    (out/"complete.json").write_text(json.dumps({"key":key,"group":g},indent=2))
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"],"a") as stream:
+            print(f"images={out}",file=stream)
+    print("Verified:",out)
+
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("stage",choices=["plan","config","prepare","pool","image","all"],nargs="?",default="plan")
+    p.add_argument("--scope",choices=SCOPES,default="primary")
+    p.add_argument("--preset",choices=PRESETS,default="published")
+    p.add_argument("--custom",default="")
+    p.add_argument("--mode",choices=["incremental","clean"],default="incremental")
+    p.add_argument("--split",action="store_true")
+    p.add_argument("--group")
+    p.add_argument("--jobs",type=int,default=12)
+    a=p.parse_args()
+    groups=plan(a.scope,a.preset,a.custom,a.split)
+    if a.group:
+        groups=[g for g in groups if g["id"]==a.group]
+    if not groups or a.jobs<1 or (a.stage=="image" and a.mode=="clean"):
+        p.error("Invalid group, jobs or clean + image")
+    if a.stage=="config":
+        if len(groups)!=1:
+            p.error("Select exactly one --group")
+        print(render(groups[0]),end="")
+        return
+    if a.stage=="plan":
+        print(json.dumps({"include":[{"group":g["id"],"images":[i["name"] for i in g["images"]],
+                                      "key":fingerprint(g)} for g in groups]},indent=2))
+        return
+    import fcntl
+    work=Path(os.environ.get("OWRT_WORK","~/owrt-build")).expanduser().resolve()
+    if re.search(r"\s",str(work)) or str(work).startswith("/mnt/"):
+        p.error("Choose a Linux native build path without whitespace")
+    work.mkdir(parents=True,exist_ok=True)
+    with (work/"build.lock").open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        os.environ.update(GIT_TERMINAL_PROMPT="0",BUILDER=str(ROOT),MIRRORS=str(work/"mirrors"))
+        for folder in ("mirrors","out"):
+            (work/folder).mkdir(exist_ok=True)
+        for g in groups:
+            execute(g,a,work)
+
+
+if __name__=="__main__":
+    main()

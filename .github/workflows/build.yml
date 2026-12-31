@@ -1,0 +1,94 @@
+name: OpenWrt Builder
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Select scope
+        type: choice
+        options: [primary, lede-all, immortal-all, r2s-compare, all, custom]
+        default: primary
+      custom:
+        description: "Pairs for custom, e.g. lede/r2s,immortal/x86"
+        type: string
+        default: ""
+      preset:
+        description: Select preset
+        type: choice
+        options: [published, variants, lite, common, docker]
+        default: published
+      stage:
+        description: Select stage
+        type: choice
+        options: [plan, pool, image, all]
+        default: plan
+      mode:
+        description: Select mode
+        type: choice
+        options: [incremental, clean]
+        default: incremental
+      split:
+        description: Build Rockchip devices separately
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  SCOPE: ${{ inputs.scope }}
+  PRESET: ${{ inputs.preset }}
+  PAIRS: ${{ inputs.custom }}
+  STAGE: ${{ inputs.stage }}
+  MODE: ${{ inputs.mode }}
+  SPLIT: ${{ inputs.split }}
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -v
+      - id: plan
+        shell: bash
+        run: |
+          [[ $STAGE != image || $MODE != clean ]] || exit 2
+          flags=()
+          if [[ $SPLIT == true ]]; then flags+=(--split); fi
+          python3 tools/build.py plan --scope "$SCOPE" --preset "$PRESET" --custom "$PAIRS" "${flags[@]}" > plan.json
+          cat plan.json
+          echo "matrix=$(jq -c . plan.json)" >> "$GITHUB_OUTPUT"
+  build:
+    needs: plan
+    if: inputs.stage != 'plan' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Linux, X64, '12900F']
+    timeout-minutes: 1440
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build selected group
+        id: build
+        shell: bash
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          flags=()
+          if [[ $SPLIT == true ]]; then flags+=(--split); fi
+          python3 tools/build.py "$STAGE" --group "$GROUP" --scope "$SCOPE" --custom "$PAIRS" --preset "$PRESET" --mode "$MODE" "${flags[@]}"
+      - uses: actions/upload-artifact@v4
+        if: inputs.stage != 'pool'
+        with:
+          name: ${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.build.outputs.images }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

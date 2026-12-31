@@ -1,0 +1,26 @@
+{
+  "clash-amd64-v2": {
+    "url": "https://raw.githubusercontent.com/vernesong/OpenClash/7152f3a84080daebd7ed35c06760f60c16240021/master/meta/clash-linux-amd64-v2.tar.gz",
+    "sha256": "a25eac7d2d21543654ae6ba4322bc69ef514b7ba12b7d66df3a52bb372911cff"
+  },
+  "clash-arm64": {
+    "url": "https://raw.githubusercontent.com/vernesong/OpenClash/7152f3a84080daebd7ed35c06760f60c16240021/master/meta/clash-linux-arm64.tar.gz",
+    "sha256": "aae510c46001b8784b1480be94c3c740db9b387e5419604abaafa4189cd99c6d"
+  },
+  "geoip.dat": {
+    "url": "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/202612302203/geoip.dat",
+    "sha256": "ee2eef2e340ee28729eb2a81929e20fc4662a98151f893f1a04bf4b275606ffc"
+  },
+  "geosite.dat": {
+    "url": "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/202612302203/geosite.dat",
+    "sha256": "e54bde4aa4815a0c31c1ce3d56b2c7a4d92bc91fe11156c61d99b644db9f6322"
+  },
+  "etc/init.d/fa-rk3328-pwmfan": {
+    "url": "https://raw.githubusercontent.com/friendlyarm/friendlywrt/4dce81c2b280fb99ad0ce86acf09d62df402ef47/target/linux/rockchip-rk3328/base-files/etc/init.d/fa-rk3328-pwmfan",
+    "sha256": "563249fe3c67f7dc63b5fb71f875ac54f86adddd78b991266a8400e8aadc8e59"
+  },
+  "usr/bin/start-rk3328-pwm-fan.sh": {
+    "url": "https://raw.githubusercontent.com/friendlyarm/friendlywrt/4dce81c2b280fb99ad0ce86acf09d62df402ef47/target/linux/rockchip-rk3328/base-files/usr/bin/start-rk3328-pwm-fan.sh",
+    "sha256": "0a7cb398906fb0e2c858c0682f832c4f2cdf631cb3bc011f8d46726b266e1b30"
+  }
+}

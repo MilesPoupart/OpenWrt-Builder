@@ -1,0 +1,116 @@
+import csv
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
+from plan import ROOT, plan, render, symbols, packages
+from build import fingerprint
+from install_policy import install
+from sources import LOCK
+
+
+class Builder(unittest.TestCase):
+    def test_matrix(self):
+        for scope, expected in {"primary":3,"lede-all":2,"immortal-all":2,"r2s-compare":2,"all":4}.items():
+            self.assertEqual(len(plan(scope)),expected)
+        groups=plan("all","variants")
+        self.assertEqual(len({i["name"] for g in groups for i in g["images"]}),18)
+        self.assertEqual(len(plan("all",split=True)),6)
+        self.assertEqual([g["images"][0]["name"] for g in plan()],
+                         ["lede-r2s-lite","immortal-r5c-docker","immortal-x86-docker"])
+        for g in groups:
+            config=symbols(render(g))
+            self.assertEqual(config["IB_STANDALONE"],"y")
+            if g["board"]=="rockchip":
+                for d in ("r2s","r5c"):
+                    self.assertEqual(config["TARGET_DEVICE_rockchip_armv8_DEVICE_friendlyarm_nanopi-"+d],"y")
+            self.assertEqual(len(fingerprint(g)),64)
+
+    def test_shared_manifest(self):
+        from build import outputs, inventory
+        with tempfile.TemporaryDirectory() as d:
+            tree=Path(d)
+            dest=tree/"bin/targets/rockchip/armv8"
+            dest.mkdir(parents=True)
+            (dest/"test-imagebuilder.tar.zst").touch()
+            manifest=dest/"common.manifest"
+            manifest.write_text("kernel - 6.12\nsmartdns - 1\n")
+            g=plan("immortal-all","variants")[0]
+            self.assertEqual(outputs(g,tree)[3:],[manifest,manifest])
+            self.assertEqual(inventory(manifest),{"kernel","smartdns"})
+            manifest.write_text("-bad - 1\n")
+            with self.assertRaises(ValueError):
+                inventory(manifest)
+
+    def test_pool(self):
+        for g in plan("all","common"):
+            superset=dict(g,images=[*g["images"],{"version":"docker"}])
+            full=next(x for x in plan("all","variants") if x["id"]==g["id"])
+            self.assertEqual(fingerprint(superset),fingerprint(full))
+
+    def test_reject(self):
+        for spec in ("", "lede/unknown", "lede/r2s,lede/r2s","$(false)"):
+            with self.assertRaises(ValueError):
+                plan("custom",custom=spec)
+        with self.assertRaises(ValueError):
+            symbols("CONFIG_A=y\n# CONFIG_A is not set")
+
+    def test_manifest(self):
+        with (ROOT/"docs/manifest.csv").open(encoding="utf-8-sig") as f:
+            names={r["name"] for r in csv.DictReader(f) if r["x86"]}
+        images=plan("custom","variants","immortal/x86")[0]["images"]
+        self.assertEqual([len(packages(i,names)) for i in images],[1019,1039,1046])
+        self.assertTrue(all("kmod-igc" in packages(i,names) for i in images))
+
+    def test_pin(self):
+        for value in LOCK.values():
+            self.assertRegex(value,r"^[0-9a-f]{40}$")
+        for p in (ROOT/"scripts").glob("*.sh"):
+            for line in p.read_text(encoding="utf8").splitlines():
+                if line.startswith("fetch "):
+                    self.assertIn(line.split()[1],LOCK)
+
+    def test_hook(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            f=root/"etc/openclash/custom/openclash_custom_overwrite.sh"
+            f.parent.mkdir(parents=True)
+            f.write_text("#!/bin/sh\n# keep\nexit 0\n")
+            install(root)
+            first=f.read_bytes()
+            install(root)
+            self.assertEqual(first,f.read_bytes())
+            self.assertIn(b"# keep",first)
+
+    @unittest.skipUnless(shutil.which("ruby"),"Ruby required")
+    def test_policy(self):
+        with tempfile.TemporaryDirectory() as d:
+            f=Path(d)/"config.yaml"
+            config={"dns":{"nameserver-policy":{"private.test":["127.0.0.1:6053"]}},
+                    "proxy-groups":[{"name":"🚀 手动选择","proxies":["node"]}],
+                    "rules":["RULE-SET,Custom_Proxy_Domain,Proxy","GEOIP,cn,🎯 全球直连,no-resolve",
+                             "RULE-SET,Custom_Port_Direct,DIRECT","MATCH,Proxy"],
+                    "proxy-providers":{"sub":{"type":"http","proxy":"DIRECT","url":"https://example.org/"}}}
+            f.write_text(json.dumps(config,ensure_ascii=False),encoding="utf8")
+            cmd=["ruby",ROOT/"data/openclash/policy.rb",f,"testUA","auto"]
+            subprocess.run(cmd,check=True)
+            data=f.read_text(encoding="utf8")
+            self.assertIn("testUA",data)
+            self.assertIn("private.test",data)
+            self.assertIn("direct-nameserver-follow-policy: false",data)
+            self.assertNotIn("no-resolve",data)
+            self.assertLess(data.index("google-play"),data.index("Custom_Proxy_Domain"))
+            self.assertLess(data.index("9993"),data.index("Custom_Port_Direct"))
+            subprocess.run(cmd,check=True)
+            self.assertEqual(data,f.read_text(encoding="utf8"))
+            config["proxy-groups"][0]["proxies"]=["DIRECT"]
+            f.write_text(json.dumps(config),encoding="utf8")
+            before=f.read_bytes()
+            self.assertNotEqual(subprocess.run(cmd,capture_output=True).returncode,0)
+            self.assertEqual(before,f.read_bytes())
