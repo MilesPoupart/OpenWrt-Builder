@@ -7,12 +7,13 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from plan import DATA
 
 START = "<!-- builder:begin -->"
 END = "<!-- builder:end -->"
 PAIR = ("ext4", "squashfs")
 NAME = r"(lede|immortal)-(r2s|r5c|x86)-(lite|full)(-docker)?"
-ASSET = re.compile(rf"({NAME})-r([0-9]+)-(ext4|squashfs)-(sysupgrade|combined-efi)\.img\.gz")
+ASSET = re.compile(rf"({NAME})-r([0-9]+)-(ext4|squashfs)-(sysupgrade|combined-efi)(?:-linux(\d+\.\d+\.\d+))?\.img\.gz")
 BASE = "repos/{owner}/{repo}/releases"
 
 
@@ -31,6 +32,14 @@ def checksum(file):
     return h.hexdigest()
 
 
+def kernel_version(manifest):
+    # Both APK (6.12.122~abi-r1) and opkg (6.18.65-1-abi) carry a package suffix.
+    versions = re.findall(r"^kernel[ \t]+-\s+(\d+\.\d+\.\d+)(?=[~+\-\s]|$)",manifest,re.M)
+    if len(versions)!=1:
+        raise ValueError("Expected one kernel version in installed.manifest")
+    return versions[0]
+
+
 def verified(root, matrix, run):
     result = {}
     for group in matrix["include"]:
@@ -45,12 +54,16 @@ def verified(root, matrix, run):
             folder = directory/name
             sums = {f:h for h,f in (x.split("  ",1) for x in (folder/"sha256sums").read_text().splitlines())}
             kind = "combined-efi" if match[2]=="x86" else "sysupgrade"
+            manifest = folder/"installed.manifest"
+            if checksum(manifest)!=sums[manifest.name]:
+                raise ValueError("Damaged installed.manifest")
+            kernel = kernel_version(manifest.read_text())
             result[name] = {}
             for fs in PAIR:
                 file = folder/f"{name}-{fs}-{kind}.img.gz"
                 if not file.stat().st_size or checksum(file)!=sums[file.name]:
                     raise ValueError(f"Damaged artifact: {file}")
-                result[name][f"{name}-r{run}-{fs}-{kind}.img.gz"] = (file,"sha256:"+sums[file.name])
+                result[name][f"{name}-r{run}-{fs}-{kind}-linux{kernel}.img.gz"] = (file,"sha256:"+sums[file.name])
     if not result:
         raise ValueError("No firmware")
     return result
@@ -64,30 +77,38 @@ def inventory(assets):
             continue
         if a["state"]=="uploaded" and re.fullmatch("sha256:[0-9a-f]{64}",a.get("digest") or ""):
             versions.setdefault(m[1],{}).setdefault(int(m[6]),{})[m[7]]=a
-    return {name:max(r for r,pair in runs.items() if len(pair)==2)
-            for name,runs in versions.items() if any(len(pair)==2 for pair in runs.values())}
+    winners = {}
+    for name,runs in versions.items():
+        for run,pair in runs.items():
+            if len(pair)==2 and len({ASSET.fullmatch(a["name"])[9] for a in pair.values()})==1:
+                winners[name]=max(run,winners.get(name,0))
+    return winners
 
 
 def notes(old, assets, winners, repo, tag):
-    by_name = {a["name"]:a for a in assets}
+    lookup = {(m[1],int(m[6]),m[7]):a for a in assets
+              if (m:=ASSET.fullmatch(a["name"])) and a["state"]=="uploaded"}
     rows = ["## 固件下载","", "按设备、源码和插件档位选择一行，再选文件系统。R2S 和 R5C 使用 sysupgrade 镜像，畅网 P2 使用 UEFI 镜像。",
+            "", "Lite 为精简版，Full 包含 Lite 并增加扩展插件。Docker 单独可选，表中的“无”和“带”对应旧版 common 和 docker。LEDE 使用新版 LuCI。",
             "", "默认管理地址为 R2S `192.168.2.1`、R5C `192.168.3.1`、P2 `192.168.4.1`。首次登录使用 `root`，LEDE 密码为 `password`，ImmortalWrt 留空。保留配置升级沿用原设置。",
             "", f"[插件差异、默认地址与首次登录](https://github.com/{repo}#readme) · 刷写前请备份配置并核对下方 SHA256。","",
-            "| 设备 | 源码 | 插件 | Docker | ext4 | SquashFS | 构建 |",
-            "| --- | --- | --- | --- | --- | --- | --- |"]
+            "| 设备 | 源码 | Linux 内核 | 插件 | Docker | ext4 | SquashFS | 构建 |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |"]
     hashes = []
     for name, run in sorted(winners.items(),key=lambda x:x[0].split("-")[1]):
         distro,device,tier,docker = re.fullmatch(NAME,name).groups()
-        kind = "combined-efi" if device=="x86" else "sysupgrade"
         links = []
         for fs in PAIR:
-            filename = f"{name}-r{run}-{fs}-{kind}.img.gz"
-            a = by_name[filename]
+            a = lookup[name,run,fs]
+            filename = a["name"]
+            kernel = ASSET.fullmatch(filename)[9] or "未记录"
             links.append(f"[{a['size']/1048576:.1f} MiB](https://github.com/{repo}/releases/download/{tag}/{filename})")
             hashes.append(a["digest"][7:]+"  "+filename)
         label = {"r2s":"R2S","r5c":"R5C","x86":"畅网 P2"}[device]
         src = "LEDE" if distro=="lede" else "ImmortalWrt"
-        rows.append("| "+" | ".join([label,src,tier,"带" if docker else "无",*links,
+        project,_,branch = DATA["distros"][distro]["core"].partition("@")
+        link = "https://github.com/"+project+("/tree/"+branch if branch else "")
+        rows.append("| "+" | ".join([label,f"[{src} · {project}]({link})",kernel,tier,"带" if docker else "无",*links,
                     f"[记录](https://github.com/{repo}/actions/runs/{run})"])+" |")
     block = "\n".join([START,*rows,"","<details><summary>SHA256 校验值</summary>","","```",*hashes,"```","","</details>",END])
     if START not in old and END not in old:

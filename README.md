@@ -33,7 +33,7 @@ OpenWrt Builder 合并了 [OpenWrt_RockChip](https://github.com/MilesPoupart/Ope
 
 - **R2S、R5C** 的两版都带 CPU 调频。OLED 显示仅用于 R2S full。
 - **P2 full** 另有 HomeProxy、OpenVPN 服务端、SQM 队列管理、Transmission、Rclone、硬盘休眠和 nlbwmon 长期流量报表。其他版本也保留 nlbwmon 统计后台。启用 OpenVPN 服务端前，请将示例证书和私钥换成自己的。
-- **LEDE** 采用 Linux 6.18，带 OUI 设备厂商识别。R2S 和 R5C 的 LEDE full 还带 Adbyby Plus 和 VSSR。**ImmortalWrt** 采用 Linux 6.12。
+- **LEDE** 带 OUI 设备厂商识别。R2S 和 R5C 的 LEDE full 还带 Adbyby Plus 和 VSSR。两套源码的实际 Linux 内核版本见每条发布记录的下载表。
 
 具体预装包可在镜像目录的 `installed.manifest` 中查看。预装插件仍需按用途配置和启用。
 
@@ -43,7 +43,7 @@ OpenWrt Builder 合并了 [OpenWrt_RockChip](https://github.com/MilesPoupart/Ope
 
 同一天的固件合并在一条发布记录中。同一组合再次发布后，表格会指向新的镜像。当天没更新的机型可在更早的发布记录中查找。
 
-例如，`immortal-x86-full-docker-r123456-squashfs-combined-efi.img.gz` 适用于畅网 P2，采用 ImmortalWrt、full、Docker、SquashFS 和 UEFI 启动。`r123456` 代表构建记录编号。NanoPi 的镜像名包含 `r2s` 或 `r5c`，两款设备不能混刷。
+例如，`immortal-x86-full-docker-r123456-squashfs-combined-efi-linux6.12.122.img.gz` 适用于畅网 P2，采用 ImmortalWrt、full、Docker、SquashFS 和 UEFI 启动。`r123456` 代表构建记录编号，`linux6.12.122` 是该镜像的内核版本。NanoPi 的镜像名包含 `r2s` 或 `r5c`，两款设备不能混刷。
 
 原仓历史固件可在 [R2S / R5C](https://github.com/MilesPoupart/OpenWrt_RockChip/releases) 和 [x86-64](https://github.com/MilesPoupart/OpenWRT_x86_x64/releases) 下载，插件和登录信息以当时的发布说明为准。
 

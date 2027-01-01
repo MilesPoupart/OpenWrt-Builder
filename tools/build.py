@@ -41,7 +41,7 @@ def fingerprint(g):
     distro = g["distro"]
     h.update(json.dumps(DATA["distros"][distro],sort_keys=True).encode())
     other = "immortal" if distro=="lede" else "lede"
-    skip = {ROOT/"tools/assets.py", sources.ROLLBACK, ROOT/"tools/release.py",
+    skip = {ROOT/"tools/assets.py", sources.ROLLBACK, ROOT/"tools/release.py", ROOT/"tools/upstream.py",
             ROOT/f"patches/workarounds/{other}.sh"}
     if distro!="lede":
         skip.update((ROOT/"patches/workarounds/ext4.py",ROOT/"patches/workarounds/fix-python-package-compat.py"))

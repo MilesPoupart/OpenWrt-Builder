@@ -80,6 +80,19 @@ jobs:
           path: plan.json
           if-no-files-found: error
           retention-days: 7
+  upstream:
+    name: Check upstream workarounds
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check temporary fixes and firewall4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/upstream.py
   build:
     needs: plan
     if: inputs.stage != 'plan' && github.ref == 'refs/heads/main'

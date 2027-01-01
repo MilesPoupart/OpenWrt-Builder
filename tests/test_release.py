@@ -24,6 +24,19 @@ def pair(name, run):
 
 
 class Release(unittest.TestCase):
+    def test_manifest_kernel(self):
+        for v in ("6.18.65-1-abc","6.18.65~abc-r1","6.18.65"):
+            self.assertEqual(release.kernel_version("kernel - "+v+"\nkmod-usb - 1"),"6.18.65")
+        with self.assertRaises(ValueError):
+            release.kernel_version("kmod-usb - 6.12.122")
+        key = "lede-r2s-lite"
+        files = pair(key,2)
+        for asset in files:
+            asset["name"]=asset["name"].replace(".img.gz","-linux6.18.65.img.gz")
+        self.assertIn("6.18.65 | lite",release.notes("",files,{key:2},"u/r","tag"))
+        files[0]["name"]=files[0]["name"].replace("6.18.65","6.18.66")
+        self.assertEqual(release.inventory(pair(key,1)+files)[key],1)
+
     def test_all_variants_and_manual_notes(self):
         images = [i for g in build.plan("all","variants",docker="both") for i in g["images"]]
         assets = [a for item in images for a in pair(item["name"],123)]
@@ -80,7 +93,7 @@ class Release(unittest.TestCase):
                 resume.save(folder/"profile.json",item)
                 for name in ["installed.manifest","config.buildinfo",
                              "lede-r2s-lite-ext4-sysupgrade.img.gz","lede-r2s-lite-squashfs-sysupgrade.img.gz"]:
-                    (folder/name).write_text("ok")
+                    (folder/name).write_text("kernel - 6.12.122~abc-r1" if name=="installed.manifest" else "ok")
                 (folder/"sha256sums").write_text("".join(build.digest(f)+"  "+f.name+"\n" for f in folder.iterdir()))
             gen = Mock(side_effect=make)
             resume.render(out,item,build.digest,gen)
