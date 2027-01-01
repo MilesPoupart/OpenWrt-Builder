@@ -222,9 +222,7 @@ def main():
         env["RUN_CACHE"]=tmp
         if a.action=="inventory":
             if not smoke:
-                for g in groups:
-                    ref=work/g["id"]/(build.fingerprint(g)+".json")
-                    build.capacity(work,25 if env["MODE"]=="incremental" and ref.exists() else 110)
+                build.budget.preflight(work,groups,env["MODE"],env["STAGE"],build.fingerprint)
             resume.save(base/"inventory.json",inventory(work,groups))
         elif a.action=="stage":
             stage(work,groups,json.loads((base/"inventory.json").read_text()),base/"delta",smoke)

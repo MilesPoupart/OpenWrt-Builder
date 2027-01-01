@@ -70,7 +70,7 @@ class TransferTest(unittest.TestCase):
                 raise TimeoutError()
             return data[start:start+n]
 
-        with patch.dict(os.environ, DIGEST=digest, GITHUB_STEP_SUMMARY=""), patch.object(t, "CHUNK", 40), \
+        with patch("disk_budget.check"), patch.dict(os.environ, DIGEST=digest, GITHUB_STEP_SUMMARY=""), patch.object(t, "CHUNK", 40), \
                 patch.object(t, "fetch", fetch), patch.object(t, "anonymous", return_value=""), \
                 patch.object(t, "manifest", return_value=[layer]), patch.object(t.time, "sleep"):
             layer["digest"] = "sha256:" + "0"*64

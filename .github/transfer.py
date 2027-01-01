@@ -215,6 +215,9 @@ def pull(root):
     if not DIGEST.fullmatch(digest):
         raise ValueError("Missing digest")
     layer, = manifest(digest, anonymous())
+    from disk_budget import check, GIB, RESERVE
+    import math
+    check(root, RESERVE + math.ceil(layer["size"]/GIB) + 1, "接收前检查")
     stream = Blob(layer)
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         target = Path(tmp) / "delta"

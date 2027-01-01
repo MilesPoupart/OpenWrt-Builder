@@ -17,11 +17,15 @@ import resume
 import assets
 import verify_config
 
-GIB = 1024**3
+import disk_budget as budget
+from disk_budget import check as capacity
 
 
 def run(cwd, *cmd, capture=False):
     print("+", *[str(s)[:110] for s in cmd], file=sys.stderr, flush=True)
+    watch = budget.ACTIVE.get()
+    if watch and not capture and cmd[0] == "make":
+        return watch.run(cwd,cmd)
     return subprocess.run(cmd,cwd=cwd,text=True,check=True,
                           stdout=subprocess.PIPE if capture else None).stdout
 
@@ -41,7 +45,7 @@ def fingerprint(g):
     distro = g["distro"]
     h.update(json.dumps(DATA["distros"][distro],sort_keys=True).encode())
     other = "immortal" if distro=="lede" else "lede"
-    skip = {ROOT/"tools/assets.py", sources.ROLLBACK, ROOT/"tools/release.py", ROOT/"tools/relay.py", ROOT/"tools/upstream.py",
+    skip = {ROOT/"tools/disk_budget.py", ROOT/"tools/assets.py", sources.ROLLBACK, ROOT/"tools/release.py", ROOT/"tools/relay.py", ROOT/"tools/upstream.py",
             ROOT/f"patches/workarounds/{other}.sh"}
     if distro!="lede":
         skip.update((ROOT/"patches/workarounds/ext4.py",ROOT/"patches/workarounds/fix-python-package-compat.py"))
@@ -58,19 +62,6 @@ def fingerprint(g):
                 h.update(f.relative_to(ROOT).as_posix().encode()+digest(f).encode())
     h.update(json.dumps(sorted(g["devices"])).encode())
     return h.hexdigest()
-
-
-def capacity(work, minimum):
-    paths = [work]
-    if "microsoft" in os.uname().release.lower():
-        host = Path(os.environ.get("OWRT_HOST_DRIVE","/mnt/d"))
-        if not host.is_mount():
-            raise SystemExit("Set OWRT_HOST_DRIVE to the mounted volume holding the WSL VHDX")
-        paths.append(host)
-    free = min(shutil.disk_usage(p).free for p in paths)/GIB
-    print(f"Available {free:.1f} GiB, required {minimum} GiB",file=sys.stderr)
-    if free < minimum:
-        raise SystemExit("Insufficient free space. No cache was deleted.")
 
 
 def assemble(g, tree):
@@ -500,6 +491,7 @@ def execute(g,a,work):
     continuing = a.stage!="image" and belongs(pending)
     completed = belongs(ref)
     compile_pool = continuing or (a.mode=="clean" and not completed) or not ref.exists()
+    new_pool = compile_pool and not continuing
     if continuing:
         meta=json.loads(pending.read_text())
         tree=Path(meta["path"]).resolve()
@@ -511,7 +503,13 @@ def execute(g,a,work):
     elif compile_pool:
         if a.stage=="image":
             raise SystemExit("No compatible successful pool")
-        capacity(work,110)
+        minimum, reason = budget.estimate(work,g,a.stage)
+        if os.environ.get("FETCH_MODE") != "hosted" and not any((work/"downloads").glob("*")):
+            minimum += 4
+            reason += " · 本机下载"
+        capacity(work,minimum,reason)
+        if budget.ACTIVE.get():
+            budget.ACTIVE.get().sample()
         tree=Path(tempfile.mkdtemp(dir=group,prefix="pool-"))/"openwrt"
         os.environ["TREE"]=str(tree)
         prepare(g,tree)
@@ -528,12 +526,15 @@ def execute(g,a,work):
         if a.stage!="image" and not completed:
             compile_pool = not sources.unchanged(meta.get("inputs"))
             if compile_pool:
-                capacity(work,25)
+                capacity(work,*budget.estimate(work,g,a.stage,warm=True))
                 refresh(g,tree,ref)
             else:
                 print("Upstream inputs unchanged. Reusing successful pool.")
     if compile_pool:
-        capacity(work,25)
+        if continuing:
+            capacity(work,*budget.estimate(work,g,a.stage,warm=True))
+        else:
+            capacity(work,25,"准备完成")
         meta["inputs"]=[json.loads(row) for row in (tree.parent/"inputs.jsonl").read_text().splitlines()]
         meta["run"]=run_id
         resume.save(pending,meta)
@@ -551,6 +552,8 @@ def execute(g,a,work):
         meta["hashes"]={str(f.relative_to(tree)):digest(f) for f in outputs(g,tree)}
         resume.save(ref,meta)
         pending.unlink(missing_ok=True)
+        if not continuing and budget.ACTIVE.get() and new_pool:
+            budget.ACTIVE.get().record(g,tree)
     if a.stage=="pool":
         return
     # A different workflow may have refreshed this pool between attempts.
@@ -617,8 +620,16 @@ def main():
         with tempfile.TemporaryDirectory(dir=work,prefix="run-") as cache:
             os.environ["RUN_CACHE"]=cache
             for g in groups:
-                execute(g,a,work)
+                token = budget.ACTIVE.set(budget.Watch(work))
+                try:
+                    execute(g,a,work)
+                finally:
+                    budget.ACTIVE.reset(token)
 
 
 if __name__=="__main__":
+    import signal
+    def cancel(signum, frame):
+        raise SystemExit(128+signum)
+    signal.signal(signal.SIGTERM,cancel)
     main()
