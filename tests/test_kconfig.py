@@ -47,7 +47,7 @@ class Configuration(unittest.TestCase):
         counts = {group["id"]: len({render(g) for g, _ in cases(group["id"])})
                   for group in plan("all")}
         self.assertEqual(counts, {"lede-rockchip":12, "lede-x86":4,
-                                  "immortal-rockchip":6, "immortal-x86":4})
+                                  "immortal-rockchip":12, "immortal-x86":4})
         self.assertEqual(len({(g["distro"], tuple(g["devices"])) for g, _ in entries}), 8)
 
     @patch("build.assets.install")

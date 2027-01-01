@@ -38,7 +38,6 @@ fetch sbwml/luci-app-dockerman@openwrt-24.10 luci-app-dockerman
 # The pinned LEDE feeds already provide Nikki and its LuCI frontend.
 fetch linkease/istore istore
 if [[ $BOARD == x86 ]]; then
-    github_partial_clone Lienol openwrt-package main luci-app-guest-wifi luci-app-guest-wifi
     github_partial_clone Lienol openwrt-package main luci-app-ssr-mudb-server luci-app-ssr-mudb-server
 fi
 
@@ -58,8 +57,7 @@ github_partial_clone Lienol openwrt-package main luci-app-kodexplorer     luci-a
 github_partial_clone Lienol openwrt-package main luci-app-pptp-server     luci-app-pptp-server
 github_partial_clone Lienol openwrt-package main luci-app-openvpn-server  luci-app-openvpn-server
 github_partial_clone Lienol openwrt-package main other/luci-lib-docker    luci-lib-docker
-# 清理 Lienol 默认带过来的旧 uci config，避免覆盖用户配置
-rm -rf luci-app-openvpn-server/root/etc/config
+python3 "$BUILDER/patches/workarounds/luci-menu/openvpn-server.py"
 
 # Add luci-app-socat
 rm -rf ../../customfeeds/luci/applications/luci-app-socat
@@ -106,9 +104,7 @@ fetch sirpdboy/netspeedtest netspeedtest
 # Add luci-app-taskplan
 rm -rf ../../customfeeds/luci/applications/luci-app-taskplan
 fetch sirpdboy/luci-app-taskplan luci-app-taskplan
-# 移除control菜单定义，只保留taskplan项到system菜单下
-sed -i '/"admin\/control": {/,/^[[:space:]]*},$/d' luci-app-taskplan/luci-app-taskplan/root/usr/share/luci/menu.d/luci-app-taskplan.json
-sed -i 's/"admin\/control\/taskplan"/"admin\/system\/taskplan"/g' luci-app-taskplan/luci-app-taskplan/root/usr/share/luci/menu.d/luci-app-taskplan.json
+python3 "$BUILDER/scripts/luci_menus.py"
 
 # Replace luci-app-netdata with sirpdboy's version (adds settings & config editor)
 rm -rf ../../customfeeds/luci/applications/luci-app-netdata

@@ -1,4 +1,6 @@
-# 为什么原 lite 多出 35 种应用
+# 历史复盘 · 为什么原 lite 多出 35 种应用
+
+以下为标注前的分析，最新分档以[确认结果](plugin-tiers.md)为准。
 
 [复核页](review.html) · [新版逐项对照](plugin-apps.csv) · [装包与验证](plugin-tiers.md)
 

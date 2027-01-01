@@ -46,7 +46,7 @@ python3 tools/build.py all --scope primary --preset variants --mode incremental 
 </details>
 
 - `primary` 选表中三条线。`lede-all`、`immortal-all` 各选三台，`r2s-compare` 对照两套 R2S，`all` 覆盖六种组合。`custom` 传入逗号分隔的发行版/设备对。表外三组为实验目标。
-- 任一实机已配置或在用的插件纳入全部设备的 lite，full 继承 lite。lite 按 28 项清单选取 LuCI，LEDE 另带管理页必需的 OUI。逐项依据见[额外应用取舍](docs/lite-audit.md)。Docker 仍独立选择。插件只分 `lite` 和 `full`。`published` 根据上表选择档位，实验组合默认 lite。`variants` 同时选择两档。见[插件依据与实测](docs/plugin-tiers.md)。
+- 任一实机已配置或在用的插件纳入全部设备的 lite，full 继承 lite。lite 共用 42 个 LuCI 应用，Rockchip 另带 CPU 调频，LEDE 另带 OUI。OLED 仅 R2S full 安装。见[最新分档](docs/plugin-tiers.md)。Docker 仍独立选择。插件只分 `lite` 和 `full`。`published` 根据上表选择档位，实验组合默认 lite。`variants` 同时选择两档。见[插件依据与实测](docs/plugin-tiers.md)。
 - Docker 独立于档位。`auto` 仅为 ImmortalWrt R5C 与 x86 开启，`enabled` 全开，`disabled` 全关，`both` 每个档位都输出带和不带 Docker 的镜像。含 Docker 的文件名追加 -docker。选择 all 范围、variants 和 both 生成 24 种组合，按四组串行处理。
 - 按发行版和目标架构分池。两台 Rockchip 同时选择时使用多设备配置，`--split` 强制独立。跨发行版、跨架构、不同设备集合均不共享二进制包。`image` 需要同设备集合和相容的成功池，可用 variants + both 池单独出任一组合。
 - `incremental` 在输入指纹一致且关键产物校验通过后重用编译树。缺失则新建。`clean` 新建独立编译树，保留下载镜像和旧池。`image` 不接受 clean。失败的增量任务不标记为成功。不会自动删除旧目录。
@@ -57,5 +57,5 @@ python3 tools/build.py all --scope primary --preset variants --mode incremental 
 
 - [Git 锁](locks/git.json) 固定源码和适配脚本引用的仓库。[资源锁](locks/assets.json) 校验内核程序、规则库和风扇脚本。软件包配方中的其他下载仍由 OpenWrt 处理。更新锁后先检查 defconfig 的丢项和 feed 警告。
 - [长期覆写](data/openclash/policy.rb) 由构建脚本装入上游 hook。`openclash.config.builder_policy` 默认 auto，可设 provider 或 off。未检测到本地 UDP 6053 或缺少模板规则时仅处理 Provider。`builder_bootstrap` 和 `builder_provider_retry` 仅在设备端填写空格分隔域名。后者只对明确列出的 HTTPS 主机移除 DIRECT。未验证 SmartDNS 上游、代理组和分流前，请按[回归表](docs/openclash-fw4.md)检查。fw4 等待上游正式版本，未覆盖其运行时文件。
-- [临时修复](patches/workarounds/README.md) 包含 Kconfig、TUIC、两套源码的 feed 依赖 和 UPX，以及 LEDE 的 GN、Python、mt76 与 libssh 适配。其余备用补丁默认关闭。
+- [临时修复](patches/workarounds/README.md) 包含 Kconfig、TUIC、OpenVPN 配置文件路径、两套源码的 feed 依赖和 UPX，以及 LEDE 的 GN、Python、mt76 与 libssh 适配。其余备用补丁默认关闭。
 - 产物位于工作区 out 下。预期为 Rockchip sysupgrade 或 x86 combined-efi 的 ext4 和 squashfs 压缩镜像，附清单、配置、SHA-256 和组级 complete.json。完整工具链编译、实际出镜像、升级保留配置和实机联网均需进一步验收。请勿将计划或装包模拟视为已通过刷机验证。

@@ -26,3 +26,7 @@ optional 下的补丁默认关闭。它们修改的是 packages feed 的构建�
 |immortal.sh|原适配器结束后，索引前|UPX 宿主安装、调用路径已统一后移除。旧 containerd 的 GO_PKG_INSTALL_EXTRA 替换没有命中锁定配方，现为 GO_PKG_INSTALL_ALL:=1，已撤销空操作|
 
 临时脚本按文件名显式调用，不扫描目录。调整适配时更新对应调用与验证记录。锁定源码变化后不应机械刷新摘要。先在独立目录撤下对应分支，重新准备、核对循环数量和最终选择，再决定是否保留。长期的工具检查、设备覆盖、OpenClash 不随补丁撤销。fw4 运行时故障继续跟进上游发行，未引入本地规则覆盖。
+
+## LuCI 菜单
+
+luci-menu/openvpn-server.py 仅修正 Lienol 20250227-r2 的 conffiles 名称，匹配控制器和默认文件，保留默认禁用。上游修正后自动跳过，更新锁验证后删除该文件和 scripts/lede.sh、scripts/immortal.sh 的调用。旧脚本删除默认配置造成的缺页直接在脚本中纠正。TaskPlan 的系统菜单归类属于长期偏好，见 scripts/luci_menus.py。nlbwmon 是选包问题，无需打补丁。

@@ -36,11 +36,16 @@ def plan(scope="primary", preset="published", custom="", split=False, docker="au
             if version == "published":
                 version = DATA["primary"].get(pair, "lite")
             required = DATA["base_apps"] + DATA["source_base_apps"][distro]
-            omit = DATA["full_packages"].copy()
+            required += DATA["board_base_apps"].get(board, [])
+            backends = DATA["base_packages"].copy()
+            omit = DATA["excluded_packages"].copy()
             if version == "full":
-                omit = []
+                backends += DATA["full_required_packages"]
+                required += DATA["device_full_apps"].get(device, [])
                 required += DATA["full_apps"] + DATA[board+"_full_apps"]
                 required += DATA["source_full_apps"].get(f"{distro}-{board}", [])
+            else:
+                omit += DATA["full_packages"]
             choices = {"auto": (pair in DATA["docker_default"],), "enabled": (True,),
                        "disabled": (False,), "both": (False, True)}
             for enabled in choices[docker]:
@@ -48,7 +53,7 @@ def plan(scope="primary", preset="published", custom="", split=False, docker="au
                 group["images"].append(dict(name=name, device=device, version=version,
                     docker=enabled, experimental=pair not in DATA["primary"],
                     omit=omit + ([] if enabled else DATA["docker"]),
-                    required=DATA["base_packages"] + ["luci-app-"+a for a in required]))
+                    required=backends + ["luci-app-"+a for a in required]))
     return list(groups.values())
 
 
@@ -71,7 +76,10 @@ def symbols(text):
 
 
 def render(g, ib=True):
-    cfg = symbols((ROOT / "config" / (g["distro"]+"-"+g["board"]+".config")).read_text())
+    files = ["common", g["distro"], g["distro"]+"-"+g["board"]]
+    cfg = symbols("\n".join((ROOT/"config"/(name+".config")).read_text() for name in files))
+    for pkg in DATA["excluded_packages"]:
+        cfg["PACKAGE_"+pkg] = "n"
     prefix = "TARGET_" + g["board"] + "_" + g["sub"]
     if cfg.get(prefix) != "y":
         raise ValueError("Seed target does not match group")
@@ -80,9 +88,9 @@ def render(g, ib=True):
         cfg.update(TARGET_MULTI_PROFILE="y", TARGET_PER_DEVICE_ROOTFS="y", TARGET_ALL_PROFILES="n")
     for dev in g["devices"].values():
         cfg[("TARGET_DEVICE_" + prefix[7:] if multi else prefix) + "_DEVICE_" + dev["profile"]] = "y"
-    for item in g["images"]:
-        for pkg in item["required"]:
-            cfg["PACKAGE_"+pkg] = "y"
+    # A full pool and an equivalent variants pool must have the same cache key.
+    for pkg in sorted({p for item in g["images"] for p in item["required"]}):
+        cfg["PACKAGE_"+pkg] = "y"
     if any(i["docker"] for i in g["images"]):
         cfg.update(DOCKER_CGROUP_OPTIONS="y", DOCKER_NET_MACVLAN="y", DOCKER_STO_EXT4="y")
         for p in ("docker", "docker-compose", "dockerd", "luci-app-dockerman",
@@ -100,6 +108,9 @@ def render(g, ib=True):
 
 def packages(image, names):
     selected = set(names) - set(image["omit"])
+    # A shared R2S/R5C pool can contain translations even without the app.
+    if "luci-app-oled" not in image["required"]:
+        selected = {p for p in selected if not p.startswith("luci-i18n-oled-")}
     # Use a positive list for LuCI. Seeds and future defaults must not grow lite.
     allowed = set(image["required"])
     if image["docker"]:
@@ -109,3 +120,13 @@ def packages(image, names):
     prefixes = tuple("luci-i18n-"+p[len("luci-app-"):]+"-" for p in removed | set(image["omit"])
                      if p.startswith("luci-app-"))
     return sorted(p for p in selected if not p.startswith(prefixes))
+
+
+def requested_packages(image, names):
+    """Leave optional libraries to APK. Unlike omit, these may return as dependencies."""
+    selected = packages(image, names)
+    if image["version"] == "full":
+        return selected
+    implicit = {"libQt6Xml", "rblibtorrent", "libtorrent-rasterbar",
+                "owntone", "libffmpeg-full", "luci-lib-chartjs"}
+    return [p for p in selected if p not in implicit and not re.fullmatch(r"node[0-9]*", p)]

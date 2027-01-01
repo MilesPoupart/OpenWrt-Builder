@@ -1,43 +1,51 @@
 # 两档固件与独立 Docker 选项
 
-[P2 安装体积与后端审计](x86-size-audit.md) · [35 项旧版取舍和两源差异](lite-audit.md) · [四组插件对照](plugin-apps.csv) · [48 项配置回放](tier-matrix.csv) · [选择规则](../profiles/targets.json)
+[完整应用表](plugin-apps.csv) · [48 组 Kconfig 验证](tier-matrix.csv) · [选包规则](../profiles/targets.json) · [标注前的安装体积](x86-size-audit.md)
 
-## 建议与取舍
+## 已确认的 34 项
 
-任一台设备有配置、启用、运行或挂载证据，对应插件就进入全部设备的 lite。full 继承同一组必装项。仅安装或配置与出厂值相同且未运行，不单独作为必装依据。进程可能来自默认自启，按保留原则计入。此策略决定装包，不复制私有配置，也不要求每台设备启用全部服务。Docker 继续单独选择。
+下面的决定只适用于对应平台已有的插件。全设备共同应用由 28 增至 42 个，Rockchip 另有 CPU 调频。LEDE 还保留 OUI，LEDE Rockchip full 另有 Adbyby Plus 和 VSSR。Docker 维持独立开关，默认开启的设备仍为 ImmortalWrt R5C 和 P2。
 
-共同必装清单在 profiles/targets.json 的 base_apps。新仓在配置和成品检查阶段同时核对管理插件、base_packages 与 required_backends。nlbwmon 以后台服务纳入，保留 Argon 主题。逐机证据保存在本地，生成本地复核页时检查有证据的应用是否在四组中都进入两档。
+| 安装范围 | 应用 |
+|---|---|
+| 两档 15 项 | autoreboot、bandix、commands、cpufreq（仅 Rockchip）、diskman、dufs、eqos、filetransfer、netspeedtest、onliner、poweroffdevice、pptp-server、ramfree、upnp、wolplus |
+| 仅 full 14 项 | adbyby-plus、design-config、hd-idle、ipsec-server、nlbwmon、oled（仅 R2S）、openvpn-server、sqm、store、taskplan、uhttpd、usb-printer、wifischedule、wireguard |
+| 两档均排除 5 项 | filebrowser、filemanager、guest-wifi、mwan3、wol |
 
-- 两档必保 28 个 LuCI 应用，其中 26 项来自使用并集，另保留防火墙与软件包管理。共同清单包括 OpenClash、SmartDNS、ARP 绑定、DDNS、DDNSTO、EasyTier、ZeroTier、Socat、微信推送、Watchcat Plus、QuickFile、ttyd、防火墙和软件包管理。原先 x86 另行要求的 9 项现已全部归入 full。
-- 共同清单还包括 CIFS、Samba4、NFS、vsftpd、FRP 客户端和服务端、Lucky、易有云、OpenList2、Netdata、vlmcsd、IRQBalance、OAF 和 wrtbwmon。某些应用先前已由部分平台选中，现在统一要求。
-- full 额外保留备用代理前端、下载及媒体等扩展。同架构共用 full_apps 和对应架构的扩展表。LEDE 使用 source_base_apps 保留 OUI，另用 source_full_apps 记录两项 Rockchip 专属扩展。
-- Docker 独立选择。默认只对 ImmortalWrt R5C 与 x86 开启。enabled、disabled 覆盖默认，both 在同一个包池内各生成一份。包含 Docker 的镜像检查 docker、dockerd、containerd、runc、docker-compose、luci-app-dockerman。不带 Docker 的镜像排除这些包、LuCI Docker 库和对应翻译。此选项只控制镜像装包，升级前仍需备份容器数据。
-- 两档从同一包池按清单选 LuCI 应用，同时移除对应翻译与指定服务。ImageBuilder 默认包也按同一规则过滤。共享库、独立命令行核心及内核模块可能仍由其他包保留。不会自行关闭其他服务或清空升级配置。切换到 lite 前，先核对 full 独有功能。
+四列应用表按源码和架构给出并集，OLED 是 R2S 例外。下表按设备计数，均不计 Dockerman。
 
-## 配置验证
+|设备|LEDE lite|LEDE full|ImmortalWrt lite|ImmortalWrt full|
+|---|---:|---:|---:|---:|
+|R2S|44|67|43|64|
+|R5C|44|66|43|63|
+|P2|43|80|42|79|
 
-从四个 variants + both 池各取一份配置，用 tmp/.packageinfo 确认实际包名，过滤出解析后为 y 的 luci-app-*，再执行装包筛选。Rockchip 使用 R2S + R5C 合并池。以下数量不计独立的 Dockerman。表中短横线表示该池未选中，不能据此认定上游缺包。
+## 后端、管理和体积
 
-|源码与架构|lite|full|
-|---|---:|---:|
-|LEDE Rockchip|29|68|
-|ImmortalWrt Rockchip|28|65|
-|LEDE x86|29|85|
-|ImmortalWrt x86|28|84|
+- 安装 Dropbear 并检查 SCP 与 SFTP 子系统，保留 OpenSSH SFTP 客户端和服务端。fdisk、terminfo、libfdisk、libblkid、libsmartcols、libuuid、libncurses 在配置和最终清单分别检查。两套源码均由 libncurses 提供 libncursesw，清单允许 ABI 数字后缀。DiskMan 同时检查 parted、smartmontools 和 wipefs。
+- 两档保留 bandix、dufs、pptpd、miniupnpd-nftables、etherwake、homebox、ookla-speedtest、iperf3。删除普通 WOL 不影响 WOLPlus。LEDE Rockchip 合并配置的普通 WOL 仍可能为 m，ImageBuilder 显式排除它和翻译，并检查实际 manifest。MWAN3、辅助页面和 FileBrowser 后台也在排除列表。
+- lite 不再显式要求 Node、owntone、libffmpeg-full、libQt6Xml、rblibtorrent、libtorrent-rasterbar 和 luci-lib-chartjs。其他包声明需要时 APK 可以重新安装。外部脚本动态调用不在依赖解算范围。未裁剪代理核心、地理库或原有语言范围。
+- 两档共享包池。应用、翻译和明确排除的服务按镜像筛选。成品清单必须符合 ImageBuilder 的预期清单。同批同设备同 Docker 状态时，还会校验 full 包含 lite 全部包名。
 
-48 项覆盖 8 种设备分组、lite / full / variants 和 Docker 关 / 开。重复种子共享回放，26 份不同种子均经两遍解析。四组准备日志中的缺失依赖警告为零。以前的 actions-matrix.csv 记录三档时期的验证。新结果以 tier-matrix.csv 为准。
+## 长期配置及临时修复
 
-## 旧 x86 软件包仓离线模拟
+- 统一公共配置放在 config/common.config，源码共有项放在 config/lede.config 或 config/immortal.config，其余保留在对应源码和架构的文件。冲突项直接报错。由清单统一控制的包不再重复写进四套种子。配置符号行从 2459 行降至 1793 行。两套源码的语言选择未更改。
+- TaskPlan 属于长期菜单偏好。scripts/luci_menus.py 把父项和 scheduled、startup、log 一并移至 admin/system/taskplan。构建检查实际 JS 视图文件。
+- nlbwmon 两档均保留统计后台。旧 P2 缺少独立应用，P2 full 要求 luci-app-nlbwmon 与 luci-lib-chartjs，核对 admin/services/nlbw/display。旧设备的现状不会自动改变。
+- OpenVPN Server 仅 P2 full。旧脚本删除了控制器检查的 UCI 文件，现在保留默认关闭的文件。上游配方对 conffiles 的路径拼写错误，临时修复放在 [luci-menu](../patches/workarounds/luci-menu/openvpn-server.py)。锁定版本附带示例证书和服务端密钥，启用前使用设备独有的证书与私钥，不要沿用样例。
+- Argon 的锁定版本自带设置页。Design 的主题和设置页仍为两个包，仅 full 一起安装。
 
-[APK 回放工具](replay-x86.py) 使用旧仓公钥、索引及固定的基础包，关闭网络与脚本，逐项核对解算后的包名和版本。AriaNg 会拉回 aria2，精简时一并移除。
+## 验证范围
+
+WSL 在锁定提交上分别准备四个 variants + both 池，复查两套源码各三台设备的 24 份选包结果、菜单和两档包含关系。48 组覆盖 8 种设备分组、lite / full / variants 和 Docker 关 / 开，32 份不同种子各解析两遍。四组缺失依赖警告和循环均为零。抽取源码共享配置前后 48 组解析摘要一致。这一对照针对相同的新分档，不代表更改插件前后固件相同。
+
+[历史 P2 回放](replay-x86.py) 用旧仓公钥、索引及相同版本模拟 APK 安装。恢复勾选后 lite 为 939.4 MiB，按需解算可选依赖后减少约 79.9 MiB。
 
 |组合|包数|估算安装占用 MiB|
 |---|---:|---:|
-|lite|899|918.3|
-|lite + Docker|906|1162.9|
-|full|1039|1168.0|
-|full + Docker|1046|1412.6|
+|lite|925|859.5|
+|lite + Docker|932|1104.1|
+|full|1031|1167.9|
+|full + Docker|1038|1412.4|
 
-以上仅为旧仓能提供的子集。旧 manifest 缺少 luci-app-irqbalance、luci-app-oaf、luci-app-vsftpd 以及 irqbalance、kmod-oaf、vsftpd，full 还缺少 FileTransfer、MWAN3、nlbwmon 管理页、OUI 与 WireGuard 状态页。以上模拟不能作为新版完整装包验收。尤其需要核验 Rockchip 的分区余量，x86 模拟不能外推到 ARM。
-
-旧仓同档开关 Docker 相差 7 包，约 245 MiB。实际新包池还会受依赖、翻译和文件系统影响。此表不能预测压缩镜像大小。正式构建使用 ImageBuilder 的 manifest 与成品安装清单逐包核对。同批同设备同 Docker 选项产出两档时，自动检查 full 包含 lite 全部包名。首次完整编译、两套系统的镜像可启动性和服务实测仍待验收。
+旧清单缺少 irqbalance、kmod-oaf、vsftpd 和 FileTransfer、IRQBalance、OAF、vsftpd 的 LuCI 包。full 还缺 nlbwmon 与 WireGuard 页面及 Design 主题。旧仓回放只能核对已有包，不能用来预测 ARM 或压缩镜像体积。新源码的完整编译、ImageBuilder 安装和实机登录仍需实测。

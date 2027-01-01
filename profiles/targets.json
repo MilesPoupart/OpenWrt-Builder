@@ -12,41 +12,51 @@
   "primary": {"lede/r2s":"lite","immortal/r5c":"full","immortal/x86":"full"},
   "versions": ["lite","full"],
   "base_apps": [
-    "firewall","package-manager","arpbind","ddns","ddnsto","easytier","openclash",
-    "quickfile","smartdns","socat","ttyd","watchcat-plus","wechatpush","zerotier",
-    "cifs-mount","frpc","frps","irqbalance","linkease","lucky","netdata",
-    "nfs","oaf","openlist2","samba4","vlmcsd","vsftpd","wrtbwmon"
+    "firewall","package-manager","arpbind","ddns","ddnsto","easytier","openclash","quickfile",
+    "smartdns","socat","ttyd","watchcat-plus","wechatpush","zerotier","cifs-mount","frpc","frps",
+    "irqbalance","linkease","lucky","netdata","nfs","oaf","openlist2","samba4","vlmcsd","vsftpd",
+    "wrtbwmon","autoreboot","bandix","commands","diskman","dufs","eqos","filetransfer",
+    "netspeedtest","onliner","poweroffdevice","pptp-server","ramfree","upnp","wolplus"
   ],
   "source_base_apps": {"lede":["oui"],"immortal":[]},
   "docker_default": ["immortal/r5c","immortal/x86"],
   "docker": ["docker","docker-compose","dockerd","containerd","runc","luci-lib-docker","luci-app-dockerman"],
   "full_apps": [
-    "adguardhome","aliyundrive-webdav","aria2","autoreboot","bandix","commands","design-config",
-    "diskman","dufs","eqos","filetransfer","ipsec-server","kodexplorer","minidlna",
-    "mosdns","netspeedtest","nikki","onliner","passwall","passwall2",
-    "poweroffdevice","pptp-server","qbittorrent","ramfree","ssr-plus","store","taskplan",
-    "tinyproxy","udpxy","upnp","usb-printer","wireguard","wol","wolplus",
-    "xlnetacc"
+    "adguardhome","aliyundrive-webdav","aria2","design-config","ipsec-server","kodexplorer",
+    "minidlna","mosdns","nikki","passwall","passwall2","qbittorrent","ssr-plus","store","taskplan",
+    "tinyproxy","udpxy","usb-printer","wireguard","xlnetacc"
   ],
   "x86_full_apps": [
-    "airplay2","filebrowser","filemanager","guest-wifi","hd-idle","homeproxy","music-remote-center",
-    "mwan3","nlbwmon","nps","openvpn-server","ps3netsrv","rclone","softethervpn",
-    "sqm","ssr-mudb-server","transmission","uhttpd","unblockneteasemusic","ustreamer","wifischedule"
+    "airplay2","hd-idle","homeproxy","music-remote-center","nlbwmon","nps","openvpn-server",
+    "ps3netsrv","rclone","softethervpn","sqm","ssr-mudb-server","transmission","uhttpd",
+    "unblockneteasemusic","ustreamer","wifischedule"
   ],
   "full_packages": [
-    "qbittorrent","rclone","rclone-config","rclone-ng","rclone-webui-react","aliyundrive-webdav","adguardhome",
-    "aria2","aria2-openssl","ariang","ariang-nginx","webui-aria2","transmission-cli","transmission-daemon",
-    "transmission-remote","transmission-web-control","mosdns","minidlna","ps3netsrv","tinyproxy","udpxy",
-    "ustreamer","shairport-sync-openssl","softethervpn5-bridge","softethervpn5-client","softethervpn5-server","softethervpn5-libs","bandix",
-    "dufs","hd-idle","p910nd","pptpd","miniupnpd-nftables","miniupnpd-iptables","etherwake",
-    "sqm-scripts","mwan3","wifischedule","openvpn-easy-rsa","openvpn-openssl","ookla-speedtest","homebox",
-    "adbyby","npc","nikki","luci-theme-design"
+    "qbittorrent","rclone","rclone-config","rclone-ng","rclone-webui-react","aliyundrive-webdav",
+    "adguardhome","aria2","aria2-openssl","ariang","ariang-nginx","webui-aria2","transmission-cli",
+    "transmission-daemon","transmission-remote","transmission-web-control","mosdns","minidlna",
+    "ps3netsrv","tinyproxy","udpxy","ustreamer","shairport-sync-openssl","softethervpn5-bridge",
+    "softethervpn5-client","softethervpn5-server","softethervpn5-libs","hd-idle","p910nd",
+    "sqm-scripts","wifischedule","openvpn-easy-rsa","openvpn-openssl","adbyby","npc","nikki",
+    "luci-theme-design"
   ],
-  "base_packages": ["nlbwmon","luci-theme-argon"],
+  "base_packages": [
+    "nlbwmon","luci-theme-argon","dropbear","openssh-sftp-client","openssh-sftp-server","fdisk",
+    "etherwake","bandix","dufs","pptpd","homebox","ookla-speedtest","miniupnpd-nftables"
+  ],
   "required_backends": [
-    "kmod-fs-cifs","samba4-server","vsftpd","nfs-kernel-server","frpc","frps","openlist2",
-    "netdata","lucky","linkease","kmod-oaf","irqbalance","vlmcsd"
+    "kmod-fs-cifs","samba4-server","vsftpd","nfs-kernel-server","frpc","frps","openlist2","netdata",
+    "lucky","linkease","kmod-oaf","irqbalance","vlmcsd","parted",
+    "smartmontools","wipefs","iperf3","terminfo"
   ],
-  "rockchip_full_apps": ["cpufreq","oled"],
-  "source_full_apps": {"lede-rockchip":["adbyby-plus","vssr"]}
+  "abi_libraries": ["libfdisk","libblkid","libuuid","libsmartcols","libncurses"],
+  "rockchip_full_apps": [],
+  "source_full_apps": {"lede-rockchip":["adbyby-plus","vssr"]},
+  "board_base_apps": {"rockchip":["cpufreq"]},
+  "device_full_apps": {"r2s":["oled"]},
+  "excluded_packages": [
+    "mwan3","filebrowser","luci-app-filebrowser","luci-app-filemanager","luci-app-guest-wifi",
+    "luci-app-mwan3","luci-app-mwan3helper","luci-app-wol"
+  ],
+  "full_required_packages": ["luci-theme-design"]
 }

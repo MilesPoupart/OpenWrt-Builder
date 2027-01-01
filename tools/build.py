@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from plan import ROOT, DATA, SCOPES, PRESETS, DOCKER_MODES, plan, render, symbols, packages
+from plan import ROOT, DATA, SCOPES, PRESETS, DOCKER_MODES, plan, render, symbols, packages, requested_packages
 import sources
 import assets
 import verify_config
@@ -120,16 +120,58 @@ def configure(g,tree):
     check_config(g,tree)
 
 
+def check_menus(g, tree):
+    required = {pkg for item in g["images"] for pkg in item["required"]}
+    community = tree / "package/community"
+    for pkg, root, prefix, views in (
+        ("luci-app-taskplan", community / "luci-app-taskplan/luci-app-taskplan",
+         "admin/system/taskplan", ("scheduled", "startup", "log")),
+        ("luci-app-nlbwmon", tree / "customfeeds/luci/applications/luci-app-nlbwmon",
+         "admin/services/nlbw", ("display",)),
+    ):
+        if pkg not in required:
+            continue
+        menu = json.loads((root / "root/usr/share/luci/menu.d" / (pkg+".json")).read_text())
+        parent = menu[prefix]["action"]
+        if parent["type"] == "alias" and parent["path"] not in menu:
+            raise ValueError("Broken menu alias: " + prefix)
+        for leaf in views:
+            action = menu[prefix+"/"+leaf]["action"]
+            view = root / "htdocs/luci-static/resources/view" / (action["path"]+".js")
+            if action["type"] != "view" or not view.is_file():
+                raise ValueError("Missing LuCI view: " + str(view))
+    if "luci-app-openvpn-server" in required:
+        app = community / "luci-app-openvpn-server"
+        config = "/etc/config/luci-app-openvpn-server"
+        if (config not in (app/"Makefile").read_text().splitlines() or
+                config not in (app/"luasrc/controller/openvpn-server.lua").read_text() or
+                "option enabled '0'" not in (app/("root"+config)).read_text()):
+            raise ValueError("OpenVPN Server menu and disabled defaults must agree")
+
+
 def check_config(g, tree):
+    check_menus(g,tree)
     verify_config.verify(tree)
     check_symbols(g, symbols((tree/".config").read_text()))
+
+
+def app_backends(item):
+    links = {
+        "cpufreq": {"cpufreq"},
+        "nlbwmon": {"nlbwmon", "luci-lib-chartjs"},
+        "openvpn-server": {"openvpn-easy-rsa", "openvpn-openssl", "kmod-tun"},
+        "wolplus": {"etherwake"},
+    }
+    return {p for app, deps in links.items() if "luci-app-"+app in item["required"] for p in deps}
 
 
 def check_symbols(g, c):
     required=["USE_APK","IB","IB_STANDALONE","TARGET_ROOTFS_EXT4FS","TARGET_ROOTFS_SQUASHFS",
               "PACKAGE_luci-app-openclash","PACKAGE_smartdns","PACKAGE_zsh"]
-    required.extend("PACKAGE_"+pkg for pkg in DATA["required_backends"])
+    required.extend(["DROPBEAR_SCP", "DROPBEAR_SFTPSERVER"])
+    required.extend("PACKAGE_"+pkg for pkg in DATA["required_backends"] + DATA["abi_libraries"])
     required.extend("PACKAGE_"+pkg for item in g["images"] for pkg in item["required"])
+    required.extend("PACKAGE_"+pkg for item in g["images"] for pkg in app_backends(item))
     if any(i["docker"] for i in g["images"]):
         required.extend(["PACKAGE_dockerd","PACKAGE_docker-compose"])
     if len(g["devices"])>1:
@@ -229,16 +271,22 @@ def ib_exclusions(item, names, defaults):
     return sorted(set(item["omit"]) | (candidates - set(packages(item,candidates))))
 
 
+def missing_libraries(names):
+    # APK appends the ABI version to library names, Kconfig does not.
+    return {lib for lib in DATA["abi_libraries"]
+            if not any(re.fullmatch(re.escape(lib) + r"[0-9]*", p) for p in names)}
+
+
 def image(g, item, tree, files, out):
     device=item["device"]
     d=g["devices"][device]
     base=files[3+list(g["devices"]).index(device)]
     names=inventory(base)
-    chosen=packages(item,names)
+    chosen=requested_packages(item,names)
     # The IB already supplies its kernel, libc and base-files pins.
     args=[p for p in chosen if p not in ("kernel","base-files","libc")]
     args+=sorted(set(d["drivers"])-names)
-    must=set(item["required"])|set(DATA["required_backends"])|set(d["drivers"])|{"luci-app-openclash","smartdns","firewall4","zsh"}
+    must=set(item["required"])|app_backends(item)|set(DATA["required_backends"])|set(d["drivers"])|{"luci-app-openclash","smartdns","firewall4","zsh"}
     if item["docker"]:
         must.update(["docker","dockerd","containerd","runc","docker-compose","luci-app-dockerman"])
     capacity(tree,15)
@@ -263,7 +311,7 @@ def image(g, item, tree, files, out):
         expected_names=inventory(out/"expected.txt")
         if expected_names!=actual:
             raise ValueError(f"Unexpected image contents: {expected_names ^ actual}")
-        missing=(must|set(chosen))-actual
+        missing=((must|set(chosen))-actual) | missing_libraries(actual)
         forbidden=actual & set(item["omit"])
         forbidden.update(actual - set(packages(item,actual)))
         if missing or forbidden:

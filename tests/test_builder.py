@@ -49,7 +49,7 @@ class Builder(unittest.TestCase):
     def test_luci_allowlist(self):
         from plan import DATA
         base={"luci-app-"+a for a in DATA["base_apps"]}
-        self.assertEqual(len(base),28)
+        self.assertEqual(len(base),42)
         for g in plan("all","variants",docker="both"):
             pool={p for i in g["images"] for p in i["required"]}
             pool.update(["luci-app-unplanned","luci-i18n-unplanned-zh-cn",
@@ -60,13 +60,44 @@ class Builder(unittest.TestCase):
                 chosen=set(packages(i,pool))
                 self.assertNotIn("luci-i18n-unplanned-zh-cn",chosen)
                 self.assertEqual("luci-i18n-dockerman-zh-cn" in chosen,i["docker"])
-                self.assertEqual("luci-i18n-wol-zh-cn" in chosen,i["version"]=="full")
+                self.assertNotIn("luci-i18n-wol-zh-cn",chosen)
                 self.assertTrue({"nlbwmon","wireguard-tools","luci-i18n-base-zh-cn",
                                  "luci-i18n-openclash-zh-cn"} <= chosen)
                 apps={p for p in chosen if p.startswith("luci-app-")}
-                required=(base | ({"luci-app-oui"} if g["distro"]=="lede" else set())) if i["version"]=="lite" else {
+                required=(base | ({"luci-app-cpufreq"} if g["board"]=="rockchip" else set()) | ({"luci-app-oui"} if g["distro"]=="lede" else set())) if i["version"]=="lite" else {
                     p for p in i["required"] if p.startswith("luci-app-")}
                 self.assertEqual(apps,required | ({"luci-app-dockerman"} if i["docker"] else set()))
+
+    def test_optional_dependencies(self):
+        from plan import requested_packages
+        lite, full = plan("custom","variants","immortal/x86")[0]["images"]
+        extra = {"owntone","libffmpeg-full","libQt6Xml","node127","rblibtorrent"}
+        tools = {"fdisk","libfdisk1","dropbear","openssh-sftp-server","etherwake"}
+        self.assertEqual(set(requested_packages(lite, extra|tools)),tools)
+        self.assertEqual(set(requested_packages(full, extra|tools)),extra|tools)
+        self.assertEqual(set(packages(lite, extra)),extra)
+
+    def test_reviewed_images(self):
+        from build import missing_libraries
+        self.assertFalse(missing_libraries({"libfdisk1","libblkid1","libuuid1","libsmartcols1","libncurses6"}))
+        self.assertIn("libfdisk",missing_libraries({"libfdisk-tools"}))
+        for g in plan("all","variants",docker="both"):
+            pool={p for i in g["images"] for p in i["required"]}
+            pool.update("luci-i18n-oled-zh-cn luci-i18n-wol-zh-cn mwan3 filebrowser".split())
+            for item in g["images"]:
+                full=item["version"]=="full"
+                names=set(packages(item,pool))
+                self.assertTrue(set("fdisk dropbear openssh-sftp-server openssh-sftp-client etherwake "
+                                    "miniupnpd-nftables bandix dufs homebox ookla-speedtest pptpd".split()) <= names)
+                for app in "filebrowser filemanager guest-wifi mwan3 wol".split():
+                    self.assertNotIn("luci-app-"+app,names)
+                self.assertFalse({"filebrowser","mwan3","luci-i18n-wol-zh-cn"} & names)
+                for pkg in ["luci-theme-design","luci-app-design-config"]:
+                    self.assertEqual(pkg in names,full)
+                for pkg in ["luci-app-oled","luci-i18n-oled-zh-cn"]:
+                    self.assertEqual(pkg in names,full and item["device"]=="r2s")
+                self.assertEqual("luci-app-nlbwmon" in names,full and g["board"]=="x86")
+                self.assertEqual("luci-app-cpufreq" in names,g["board"]=="rockchip")
 
     def test_imagebuilder_defaults(self):
         from build import ib_exclusions, ib_defaults
@@ -80,9 +111,9 @@ class Builder(unittest.TestCase):
         defaults=["luci-app-wol","luci-app-oui","luci-app-upnp","luci-app-test",
                   "luci-i18n-test-zh-cn","luci-app-firewall","busybox","-ignored"]
         excluded=set(ib_exclusions(item,{"luci-app-wolplus"},defaults))
-        self.assertTrue({"luci-app-wol","luci-app-wolplus","luci-app-upnp",
+        self.assertTrue({"luci-app-wol",
                          "luci-app-test","luci-i18n-test-zh-cn"} <= excluded)
-        self.assertFalse({"luci-app-oui","luci-app-firewall","busybox","-ignored"} & excluded)
+        self.assertFalse({"luci-app-wolplus","luci-app-upnp","luci-app-oui","luci-app-firewall","busybox","-ignored"} & excluded)
 
     def test_shared_manifest(self):
         from build import outputs, inventory
@@ -139,7 +170,9 @@ class Builder(unittest.TestCase):
         with (ROOT/"docs/manifest.csv").open(encoding="utf-8-sig") as f:
             names={r["name"] for r in csv.DictReader(f) if r["x86"]}
         images=plan("custom","variants","immortal/x86",docker="both")[0]["images"]
-        self.assertEqual([len(packages(i,names)) for i in images],[899,906,1039,1046])
+        from plan import requested_packages
+        self.assertEqual([len(packages(i,names)) for i in images],[931,938,1031,1038])
+        self.assertEqual([len(requested_packages(i,names)) for i in images],[925,932,1031,1038])
         lite, lite_docker, full, full_docker = [set(packages(i,names)) for i in images]
         self.assertTrue(lite < full and lite_docker < full_docker)
         self.assertTrue(lite < lite_docker and full < full_docker)
