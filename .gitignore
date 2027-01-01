@@ -5,3 +5,5 @@ __pycache__/
 .env
 *.log
 /docs/device-usage.csv
+/docs/review-local.html
+/docs/device-review.json

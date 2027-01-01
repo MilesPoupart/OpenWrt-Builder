@@ -10,6 +10,10 @@
 
 详见[两仓逐文件迁移核对](docs/file-mapping.md)、[Kconfig 修复和验证](docs/kconfig-fix.md)及[首轮记录](docs/verification.md)。
 
+## 插件复核
+
+[离线复核页](docs/review.html) 汇集旧配置差异、插件用途和四组装包预期。选择只记录复核意向。含逐机证据的 review-local.html 仅在本地生成，和 device-usage.csv 一起排除在 Git 及工作流产物外。两页导出的记录只包含选择与备注，请勿在备注中填写敏感信息。
+
 ## GitHub Actions
 
 打开 Actions → OpenWrt Builder → Run workflow。默认 plan 生成构建计划，下载并解压 artifact 后可打开 [review.html](docs/review.html) 逐项复核旧版配置。选择只保存在浏览器，可导出 JSON 或复制摘要，不会自动修改构建。
