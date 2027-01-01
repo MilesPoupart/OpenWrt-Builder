@@ -1,62 +1,55 @@
 name: OpenWrt Builder
+run-name: ${{ inputs.stage }} · ${{ inputs.scope }} · ${{ inputs.preset }} · ${{ inputs.docker }}
 on:
   workflow_dispatch:
     inputs:
-      scope:
-        description: Select scope
-        type: choice
-        options: [primary, lede-all, immortal-all, r2s-compare, all, custom]
-        default: primary
-      custom:
-        description: "Pairs for custom, e.g. lede/r2s,immortal/x86"
-        type: string
-        default: ""
-      preset:
-        description: Select preset
-        type: choice
-        options: [published, variants, lite, full]
-        default: published
-      docker:
-        description: "Docker 独立选项。auto 沿用设备默认，both 同时出带与不带 Docker 的镜像"
-        type: choice
-        options: [auto, enabled, disabled, both]
-        default: auto
       stage:
-        description: "relay-test 测传输，verify 验配置，pool 编译包池，image 只出镜像，all 完整构建"
+        description: "要做什么？首次编译和日常更新都选「编译并生成固件」"
         type: choice
-        options: [plan, relay-test, verify, pool, image, all]
-        default: plan
-      mode:
-        description: Select mode
+        options: ["只预览计划","编译并生成固件","用已有软件包重新打包","只检查配置和依赖","只编译软件包和打包工具","只测试下载中转"]
+        default: "只预览计划"
+      scope:
+        description: "设备和源码（常用组合为 LEDE 的 R2S 和 ImmortalWrt 的 R5C、P2）"
         type: choice
-        options: [incremental, clean]
-        default: incremental
-      fetch_mode:
-        description: "pool / all 下载方式。hosted 由 GitHub 托管机预下载差额，local 由编译机直连"
+        options: ["三台常用组合","R2S · LEDE","R5C · ImmortalWrt","畅网 P2 · ImmortalWrt","R2S · ImmortalWrt","R5C · LEDE","畅网 P2 · LEDE","三台都用 LEDE","三台都用 ImmortalWrt","R2S 对比两套源码","三台都编译两套源码","自定义组合"]
+        default: "三台常用组合"
+      preset:
+        description: "插件版本（Full 包含 Lite 的功能）"
         type: choice
-        options: [hosted, local]
-        default: hosted
+        options: ["按设备默认","Lite 精简版","Full 完整版","Lite 和 Full 都要"]
+        default: "按设备默认"
+      docker:
+        description: "固件是否预装 Docker？默认只有 ImmortalWrt 的 R5C 和 P2 预装"
+        type: choice
+        options: ["按设备默认","带 Docker","不带 Docker","带和不带都要"]
+        default: "按设备默认"
       publish:
-        description: "all / image 成功后更新当日 Release，取消勾选仅保存 Actions 产物"
+        description: "生成固件后发布到当天的 Release。取消勾选仅存入 Actions，保留 7 天"
         type: boolean
         default: true
+      mode:
+        description: "编译方式（首次也可选增量，找不到可复用的文件会自动新建）"
+        type: choice
+        options: ["增量编译","从头编译，保留旧目录"]
+        default: "增量编译"
+      fetch_mode:
+        description: "编译时从哪里下载依赖？中转失败时可改用编译机直连"
+        type: choice
+        options: ["GitHub 预下载，传回缺少的文件","编译机直连"]
+        default: "GitHub 预下载，传回缺少的文件"
       split:
-        description: Build Rockchip devices separately
+        description: "同一源码的 R2S 和 R5C 分开编译。通常留空，共用软件包可节省时间和空间"
         type: boolean
         default: false
+      custom:
+        description: "仅选「自定义组合」时填写，例如 lede/r2s,immortal/x86。其他情况留空"
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 env:
-  FETCH_MODE: ${{ inputs.fetch_mode }}
-  SCOPE: ${{ inputs.scope }}
-  DOCKER_MODE: ${{ inputs.docker }}
-  PRESET: ${{ inputs.preset }}
-  PAIRS: ${{ inputs.custom }}
-  STAGE: ${{ inputs.stage }}
-  MODE: ${{ inputs.mode }}
-  SPLIT: ${{ inputs.split }}
   PYTHONDONTWRITEBYTECODE: '1'
 
 jobs:
@@ -64,22 +57,26 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      STAGE: ${{ steps.plan.outputs.STAGE }}
+      MODE: ${{ steps.plan.outputs.MODE }}
+      FETCH_MODE: ${{ steps.plan.outputs.FETCH_MODE }}
+      SCOPE: ${{ steps.plan.outputs.SCOPE }}
+      PAIRS: ${{ steps.plan.outputs.PAIRS }}
+      PRESET: ${{ steps.plan.outputs.PRESET }}
+      DOCKER_MODE: ${{ steps.plan.outputs.DOCKER_MODE }}
+      SPLIT: ${{ steps.plan.outputs.SPLIT }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: 展开设备和版本，写入运行摘要
+        id: plan
+        env:
+          DISPATCH: ${{ toJSON(inputs) }}
+        run: python3 .github/dispatch.py
       - run: python3 -m unittest discover -s tests -v
-      - id: plan
-        shell: bash
-        run: |
-          [[ $STAGE != image || $MODE != clean ]] || exit 2
-          flags=()
-          if [[ $SPLIT == true ]]; then flags+=(--split); fi
-          python3 tools/build.py plan --scope "$SCOPE" --preset "$PRESET" --docker "$DOCKER_MODE" --custom "$PAIRS" "${flags[@]}" > plan.json
-          cat plan.json
-          echo "matrix=$(jq -c . plan.json)" >> "$GITHUB_OUTPUT"
       - name: Save build plan
-        if: inputs.stage == 'plan'
+        if: steps.plan.outputs.STAGE == 'plan'
         uses: actions/upload-artifact@v7
         with:
           name: plan-${{ github.run_id }}-${{ github.run_attempt }}
@@ -101,9 +98,18 @@ jobs:
         run: python3 tools/upstream.py
   inventory:
     needs: plan
+    env: &build_env
+      STAGE: ${{ needs.plan.outputs.STAGE }}
+      MODE: ${{ needs.plan.outputs.MODE }}
+      FETCH_MODE: ${{ needs.plan.outputs.FETCH_MODE }}
+      SCOPE: ${{ needs.plan.outputs.SCOPE }}
+      PAIRS: ${{ needs.plan.outputs.PAIRS }}
+      PRESET: ${{ needs.plan.outputs.PRESET }}
+      DOCKER_MODE: ${{ needs.plan.outputs.DOCKER_MODE }}
+      SPLIT: ${{ needs.plan.outputs.SPLIT }}
     if: >-
-      github.ref == 'refs/heads/main' && (inputs.stage == 'relay-test' ||
-      (inputs.fetch_mode == 'hosted' && (inputs.stage == 'pool' || inputs.stage == 'all')))
+      github.ref == 'refs/heads/main' && (needs.plan.outputs.STAGE == 'relay-test' ||
+      (needs.plan.outputs.FETCH_MODE == 'hosted' && (needs.plan.outputs.STAGE == 'pool' || needs.plan.outputs.STAGE == 'all')))
     runs-on: [self-hosted, Linux, X64, '12900F']
     timeout-minutes: 30
     steps:
@@ -120,7 +126,8 @@ jobs:
           retention-days: 1
 
   prefetch:
-    needs: inventory
+    needs: [plan, inventory]
+    env: *build_env
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -132,16 +139,16 @@ jobs:
           name: inventory-${{ github.run_id }}
           path: ${{ runner.temp }}
       - name: Prepare OpenWrt host tools
-        if: inputs.stage != 'relay-test'
+        if: needs.plan.outputs.STAGE != 'relay-test'
         run: |
           sudo apt-get -o Acquire::Retries=3 update -qq
           sudo apt-get -o Acquire::Retries=3 install -y build-essential clang flex bison g++ gawk gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev python3-setuptools python3-pyelftools python3-dev python3-venv rsync swig unzip zlib1g-dev file wget zstd libelf-dev rdate
       - uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/hosted/**/mirrors
-          key: git-v1-${{ inputs.stage == 'relay-test' && 'test' || 'build' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: git-v1-${{ needs.plan.outputs.STAGE == 'relay-test' && 'test' || 'build' }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            git-v1-${{ inputs.stage == 'relay-test' && 'test' || 'build' }}-
+            git-v1-${{ needs.plan.outputs.STAGE == 'relay-test' && 'test' || 'build' }}-
       - name: Prepare missing Git objects and downloads
         id: delta
         env:
@@ -151,7 +158,7 @@ jobs:
         if: steps.delta.outputs.changed == 'true'
         with:
           path: ${{ runner.temp }}/hosted/**/mirrors
-          key: git-v1-${{ inputs.stage == 'relay-test' && 'test' || 'build' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: git-v1-${{ needs.plan.outputs.STAGE == 'relay-test' && 'test' || 'build' }}-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v7
         with:
           name: delta-${{ github.run_id }}
@@ -162,7 +169,8 @@ jobs:
           retention-days: 1
 
   receive:
-    needs: prefetch
+    needs: [plan, prefetch]
+    env: *build_env
     runs-on: [self-hosted, Linux, X64, '12900F']
     timeout-minutes: 120
     steps:
@@ -177,11 +185,12 @@ jobs:
 
   build:
     needs: [plan, receive]
+    env: *build_env
     if: >-
       always() && !cancelled() && needs.plan.result == 'success' && github.ref == 'refs/heads/main' &&
-      inputs.stage != 'plan' && inputs.stage != 'relay-test' &&
-      (needs.receive.result == 'success' || inputs.fetch_mode == 'local' ||
-       inputs.stage == 'verify' || inputs.stage == 'image')
+      needs.plan.outputs.STAGE != 'plan' && needs.plan.outputs.STAGE != 'relay-test' &&
+      (needs.receive.result == 'success' || needs.plan.outputs.FETCH_MODE == 'local' ||
+       needs.plan.outputs.STAGE == 'verify' || needs.plan.outputs.STAGE == 'image')
     runs-on: [self-hosted, Linux, X64, '12900F']
     timeout-minutes: 1440
     strategy:
@@ -205,9 +214,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: >-
           steps.build.outputs.images != '' && !cancelled() &&
-          (inputs.stage == 'verify' || (success() && inputs.stage != 'pool'))
+          (needs.plan.outputs.STAGE == 'verify' || (success() && needs.plan.outputs.STAGE != 'pool'))
         with:
-          name: ${{ inputs.stage == 'verify' && 'verify' || 'firmware' }}-${{ matrix.group }}-${{ github.run_id }}
+          name: ${{ needs.plan.outputs.STAGE == 'verify' && 'verify' || 'firmware' }}-${{ matrix.group }}-${{ github.run_id }}
           overwrite: true
           path: ${{ steps.build.outputs.images }}
           if-no-files-found: error
@@ -218,7 +227,7 @@ jobs:
     needs: [plan, build]
     if: >-
       always() && !cancelled() && needs.build.result == 'success' && inputs.publish && github.ref == 'refs/heads/main' &&
-      (inputs.stage == 'all' || inputs.stage == 'image')
+      (needs.plan.outputs.STAGE == 'all' || needs.plan.outputs.STAGE == 'image')
     runs-on: ubuntu-24.04
     permissions:
       actions: read
