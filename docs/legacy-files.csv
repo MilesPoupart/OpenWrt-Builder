@@ -1,0 +1,119 @@
+﻿来源,分支,源提交,原文件,处置,新仓路径,内容核对,判断依据,原文件最后变更,LF_SHA256前12位,旧仓静态路径命中含注释
+RockChip,LuCI-25.12,533e6fcff429,.github/workflows/build-compose_self.yml,部分迁移,.github/workflows/build.yml|tools/build.py,有差异或拆分,手动矩阵与持久工作区替代分段任务。未接管发布、镜像推送和旧缓存,2026-10-24,2d261f39015a,
+RockChip,LuCI-25.12,533e6fcff429,.github/workflows/openwrt-rockchip-docker.yml,旧流程退出,,未纳入,独立旧入口，连同其专用脚本保留在旧分支。无法排除外部触发,2026-05-01,82bc52f4fe6b,
+RockChip,LuCI-25.12,533e6fcff429,.github/workflows/openwrt-rockchip.yml,旧流程退出,,未纳入,独立旧入口，连同其专用脚本保留在旧分支。无法排除外部触发,2026-05-01,2cf1d7814fde,
+RockChip,LuCI-25.12,533e6fcff429,80_mount_root,原样保留,80_mount_root,LF摘要相同,LEDE preinit,2026-04-06,a8bf018fb804,scripts/lede.sh
+RockChip,LuCI-25.12,533e6fcff429,Dockerfile,机制替代,tools/build.py,有差异或拆分,旧工作流容器缓存改用 Linux 持久工作区，与固件内 Docker 软件包分开,2024-04-19,6f25b34db0bc,.github/workflows/build-compose_self.yml
+RockChip,LuCI-25.12,533e6fcff429,LICENSE,原样保留,licenses/RockChip,LF摘要相同,保留原授权文本,2024-03-27,3972dc9744f6,README.md
+RockChip,LuCI-25.12,533e6fcff429,README.md,部分迁移,README.md|docs/README.md,有差异或拆分,重写入口和审计说明。旧教程和图示留在原仓,2024-04-22,fdfb49da9f67,
+RockChip,LuCI-25.12,533e6fcff429,configs/lede/full.config,待迁移,,未纳入,旧工作流可选配置。新 lite、common、docker 是装包策略，不是此配置的等效替换,2026-10-21,44884a700704,.github/workflows/openwrt-rockchip-docker.yml|.github/workflows/openwrt-rockchip.yml
+RockChip,LuCI-25.12,533e6fcff429,configs/lede/full_old.config,未见调用,,未纳入,不在工作流输入选项。full.config 仍有入口，不能一并判废,2026-10-21,642b50fd6838,
+RockChip,LuCI-25.12,533e6fcff429,configs/lede/lite.config,等效精简,config/lede-rockchip.config,删去 6 个被覆盖或无效的选择,保留最终生效的 SSR Plus Rust 客户端、服务端与 Xray，完整解析结果复核见 kconfig-matrix.csv,2026-10-21,4ea8a3a2cbfd,
+RockChip,LuCI-25.12,533e6fcff429,configs/lede/merge_config.py,未见调用,,未纳入,依赖缺失的 empty.config，非当前生成入口,2024-12-12,8b88ac1ed2ed,
+RockChip,LuCI-25.12,533e6fcff429,configs/opkg/1035ac73cc4e59e3,旧机制退出,,未纳入,原 LEDE 主流程有复制。当前锁为 APK，旧私仓模板和公钥未迁移，不保证原软件源可用,2024-03-27,8dc2e7f5c4e6,.github/workflows/build-compose_self.yml|.github/workflows/openwrt-rockchip-docker.yml|.github/workflows/openwrt-rockchip.yml
+RockChip,LuCI-25.12,533e6fcff429,configs/opkg/distfeeds-18.06-local.conf,旧机制退出,,未纳入,原 LEDE 主流程有复制。当前锁为 APK，旧私仓模板和公钥未迁移，不保证原软件源可用,2024-12-27,311a120bc983,.github/workflows/build-compose_self.yml|.github/workflows/openwrt-rockchip-docker.yml|.github/workflows/openwrt-rockchip.yml
+RockChip,LuCI-25.12,533e6fcff429,configs/opkg/distfeeds-18.06-remote.conf,旧机制退出,,未纳入,原 LEDE 主流程有复制。当前锁为 APK，旧私仓模板和公钥未迁移，不保证原软件源可用,2024-12-27,311a120bc983,.github/workflows/build-compose_self.yml|.github/workflows/openwrt-rockchip-docker.yml|.github/workflows/openwrt-rockchip.yml
+RockChip,LuCI-25.12,533e6fcff429,configs/opkg/distfeeds-19.07-local.conf,未见调用,,未纳入,未检出按名装入镜像，须区分旧流程对目录批量操作,2024-12-27,311a120bc983,
+RockChip,LuCI-25.12,533e6fcff429,configs/opkg/distfeeds-19.07-remote.conf,未见调用,,未纳入,未检出按名装入镜像，须区分旧流程对目录批量操作,2024-03-27,77ec2a7bbeab,
+RockChip,LuCI-25.12,533e6fcff429,configs/opkg/distfeeds-packages-server.conf,旧机制退出,,未纳入,原 LEDE 主流程有复制。当前锁为 APK，旧私仓模板和公钥未迁移，不保证原软件源可用,2024-03-27,b683c4252354,.github/workflows/build-compose_self.yml|.github/workflows/openwrt-rockchip-docker.yml|.github/workflows/openwrt-rockchip.yml
+RockChip,LuCI-25.12,533e6fcff429,data/999-fuck-rockchip-pcie.patch,历史内核,,未纳入,R5C 脚本针对 6.1 复制，非废文件。不能无验证移植到 6.18,2024-04-22,1265010399a5,scripts/r5c.sh
+RockChip,LuCI-25.12,533e6fcff429,data/bg1.jpg,原样保留,data/bg1.jpg,LF摘要相同,Argon 背景，按目标架构选择,2024-03-27,4df50c8d6802,scripts/lede.sh
+RockChip,LuCI-25.12,533e6fcff429,data/emmc.md,文档留档,,未纳入,旧 README 引用，非构建输入,2024-03-27,a998bcafbbcc,README.md
+RockChip,LuCI-25.12,533e6fcff429,data/openclash/openclash_isp_block_test.sh,合并重写,data/openclash/openclash_isp_block_test.sh,有差异或拆分,保留手动诊断，输出脱敏，不自动改代理,2026-04-11,589eac677466,scripts/lede.sh
+RockChip,LuCI-25.12,533e6fcff429,data/openclash/openclash_provider_fix.sh,合并重写,data/openclash/openclash_provider_fix.sh|data/openclash/policy.rb|tools/install_policy.py,有差异或拆分,长期覆写，DNS 及规则按模板与本地监听条件生效,2026-10-24,a03762a12857,scripts/lede.sh
+RockChip,LuCI-25.12,533e6fcff429,data/patches-6.1/991-arm64-dts-rockchip-add-more-cpu-operating-points-for.patch,历史内核,,未纳入,R2S 脚本动态按内核目录选择，当前只维护 LEDE 6.18。6.12 与 6.18 同摘要仍需按内核验证,2024-08-17,39031f56d019,
+RockChip,LuCI-25.12,533e6fcff429,data/patches-6.12/991-arm64-dts-rockchip-add-more-cpu-operating-points-for.patch,历史内核,,未纳入,R2S 脚本动态按内核目录选择，当前只维护 LEDE 6.18。6.12 与 6.18 同摘要仍需按内核验证,2026-07-11,0055277978a2,
+RockChip,LuCI-25.12,533e6fcff429,data/patches-6.18/991-arm64-dts-rockchip-add-more-cpu-operating-points-for.patch,原样保留,data/patches-6.18/991-arm64-dts-rockchip-add-more-cpu-operating-points-for.patch,LF摘要相同,仅 LEDE 且包含 R2S 时应用，未移植到 Immortal,2026-07-11,0055277978a2,
+RockChip,LuCI-25.12,533e6fcff429,data/patches-6.6/991-arm64-dts-rockchip-add-more-cpu-operating-points-for.patch,历史内核,,未纳入,R2S 脚本动态按内核目录选择，当前只维护 LEDE 6.18。6.12 与 6.18 同摘要仍需按内核验证,2024-08-17,39c3780b2faa,
+RockChip,LuCI-25.12,533e6fcff429,scripts/.zshrc,原样保留,scripts/.zshrc,LF摘要相同,三线共用终端配置,2024-03-27,37552edefda3,scripts/preset-terminal-tools.sh
+RockChip,LuCI-25.12,533e6fcff429,scripts/create-acl.sh,未见调用,,未纳入,未找到当前工作流或适配脚本调用。移除 UPX 与修正 host 路径是不同操作,2024-03-27,6bea5cd45afd,
+RockChip,LuCI-25.12,533e6fcff429,scripts/feeds_settings.sh,合并重写,scripts/feeds_settings.sh|tools/sources.py,有差异或拆分,统一按提交检出和本地 feed 索引，保留专用适配,2024-04-14,0bb1ec768b5a,.github/workflows/build-compose_self.yml
+RockChip,LuCI-25.12,533e6fcff429,scripts/fix-python-package-compat.py,原样保留,patches/workarounds/fix-python-package-compat.py,LF摘要相同,LEDE GN 与 Python 临时兼容,2026-10-24,ec3480bccf2f,.github/workflows/build-compose_self.yml
+RockChip,LuCI-25.12,533e6fcff429,scripts/hook-feeds.sh,合并重写,scripts/hook-feeds.sh|tools/sources.py,有差异或拆分,统一按提交检出和本地 feed 索引，保留专用适配,2026-11-28,5cc7865dae7e,.github/workflows/build-compose_self.yml|.github/workflows/openwrt-rockchip-docker.yml|.github/workflows/openwrt-rockchip.yml
+RockChip,LuCI-25.12,533e6fcff429,scripts/init-settings.sh,部分迁移,tools/build.py,有差异或拆分,保留主题。未移植批量删除 ULA、错误的 boot/init.sh 调用或 LEDE 的两项服务禁用,2024-03-27,d7ff13ec4add,.github/workflows/build-compose_self.yml|.github/workflows/openwrt-rockchip-docker.yml|.github/workflows/openwrt-rockchip.yml
+RockChip,LuCI-25.12,533e6fcff429,scripts/lede.sh,合并重写,scripts/lede.sh|scripts/source.sh|patches/workarounds/lede.sh|patches/workarounds/kconfig.py,有差异或拆分,分开维护长期定制和临时修复。依赖按锁定提交导出，详见差异说明,2026-11-28,49184fce703b,.github/workflows/build-compose_self.yml|.github/workflows/openwrt-rockchip-docker.yml|.github/workflows/openwrt-rockchip.yml
+RockChip,LuCI-25.12,533e6fcff429,scripts/preset-clash-core.sh,机制替代,tools/assets.py|locks/assets.json,有差异或拆分,制镜像时校验固定摘要。新仓未被调用的同名包装器已移除,2025-10-26,ecf1d8f21fc6,.github/workflows/build-compose_self.yml|.github/workflows/openwrt-rockchip-docker.yml|.github/workflows/openwrt-rockchip.yml
+RockChip,LuCI-25.12,533e6fcff429,scripts/preset-terminal-tools.sh,合并重写,scripts/preset-terminal-tools.sh|tools/sources.py,有差异或拆分,统一按提交检出和本地 feed 索引，保留专用适配,2024-03-27,ef2a894d0432,.github/workflows/build-compose_self.yml|.github/workflows/openwrt-rockchip-docker.yml|.github/workflows/openwrt-rockchip.yml
+RockChip,LuCI-25.12,533e6fcff429,scripts/r2s.sh,部分迁移,profiles/targets.json|tools/build.py|tools/assets.py,有差异或拆分,动态设备入口。LAN、主机名和按机型覆盖，简化横幅。风扇和 irqbalance 仅在 R2S 镜像设置,2026-10-24,8ae8a28466ff,
+RockChip,LuCI-25.12,533e6fcff429,scripts/r5c.sh,部分迁移,profiles/targets.json|tools/build.py,有差异或拆分,动态设备入口。LAN、主机名和按机型覆盖，简化横幅。LEDE 6.1 专用 PCIe 补丁未移植,2026-10-24,59a8b5abc150,
+RockChip,LuCI-25.12,533e6fcff429,scripts/remove-upx.sh,未见调用,,未纳入,未找到当前工作流或适配脚本调用。移除 UPX 与修正 host 路径是不同操作,2024-03-27,eed0917fc745,
+RockChip,LuCI-25.12,533e6fcff429,upstream-source.md,机制替代,locks/git.json|docs/sources.csv,有差异或拆分,来源按提交锁定。旧说明留档,2026-10-21,702403a63442,
+RockChip,immortal,e085183d706c,.github/workflows/build-compose_self.yml,部分迁移,.github/workflows/build.yml|tools/build.py,有差异或拆分,手动矩阵与持久工作区替代分段任务。未接管发布、镜像推送和旧缓存,2026-10-21,87babab3bf8b,
+RockChip,immortal,e085183d706c,.github/workflows/immortalwrt_rockchip-docker.yml,旧流程退出,,未纳入,独立旧入口，连同其专用脚本保留在旧分支。无法排除外部触发,2025-08-31,206c144b6201,
+RockChip,immortal,e085183d706c,.github/workflows/immortalwrt_rockchip.yml,旧流程退出,,未纳入,独立旧入口，连同其专用脚本保留在旧分支。无法排除外部触发,2025-08-31,a6bc2a1b778c,
+RockChip,immortal,e085183d706c,.github/workflows/immortalwrt_rockchip_fwq.yml,旧流程退出,,未纳入,独立旧入口，连同其专用脚本保留在旧分支。无法排除外部触发,2025-08-31,ce3c7a821ff5,
+RockChip,immortal,e085183d706c,Dockerfile,机制替代,tools/build.py,有差异或拆分,旧工作流容器缓存改用 Linux 持久工作区，与固件内 Docker 软件包分开,2024-04-19,6f25b34db0bc,.github/workflows/build-compose_self.yml
+RockChip,immortal,e085183d706c,LICENSE,原样保留,licenses/RockChip,LF摘要相同,保留原授权文本,2024-03-27,3972dc9744f6,README.md
+RockChip,immortal,e085183d706c,README.md,部分迁移,README.md|docs/README.md,有差异或拆分,重写入口和审计说明。旧教程和图示留在原仓,2025-08-26,8c1531eb4b63,
+RockChip,immortal,e085183d706c,configs/immortal/immortal.config,等效精简,config/immortal-rockchip.config,删去 6 个被覆盖或无效的选择,保留最终生效的 SSR Plus Rust 客户端、服务端与 Xray，完整解析结果复核见 kconfig-matrix.csv,2026-11-27,caaceebc9dff,.github/workflows/build-compose_self.yml|sort_config.sh
+RockChip,immortal,e085183d706c,configs/immortal/merged.config,待迁移,,未纳入,旧工作流可选配置。新 lite、common、docker 是装包策略，不是此配置的等效替换,2026-10-21,adf51925c9d9,.github/workflows/build-compose_self.yml|sort_config.sh
+RockChip,immortal,e085183d706c,configs/immortal/nginx.config,等效保留,configs/immortal/nginx.config,有差异或拆分,两线共用，仅空白行整理,2025-10-02,9d79ccf2a109,scripts/immortal.sh
+RockChip,immortal,e085183d706c,configs/immortal/wwan.config,待确认,,未纳入,扩展功能配置，主入口未列出，不能凭无引用判废,2025-10-22,879cf7beb87c,
+RockChip,immortal,e085183d706c,configs/lede/full.config,跨分支留档,,未纳入,Immortal 发布入口不选此组。与 LuCI-25.12 同名文件分别核对，不互相覆盖,2026-10-21,e41f126e4cc1,
+RockChip,immortal,e085183d706c,configs/lede/full_old.config,跨分支留档,,未纳入,Immortal 发布入口不选此组。与 LuCI-25.12 同名文件分别核对，不互相覆盖,2026-10-21,404221d13901,
+RockChip,immortal,e085183d706c,configs/lede/lite.config,跨分支留档,,未纳入,Immortal 发布入口不选此组。与 LuCI-25.12 同名文件分别核对，不互相覆盖,2026-10-21,019ef4301d3b,
+RockChip,immortal,e085183d706c,configs/lede/merge_config.py,跨分支留档,,未纳入,Immortal 发布入口不选此组。与 LuCI-25.12 同名文件分别核对，不互相覆盖,2024-12-12,8b88ac1ed2ed,
+RockChip,immortal,e085183d706c,configs/opkg/1035ac73cc4e59e3,旧机制退出,,未纳入,旧 opkg 资源，当前 APK 不读取，旧脚本对目录的处理不证明已装入,2024-03-27,8dc2e7f5c4e6,
+RockChip,immortal,e085183d706c,configs/opkg/distfeeds-18.06-local.conf,旧机制退出,,未纳入,旧 opkg 资源，当前 APK 不读取，旧脚本对目录的处理不证明已装入,2024-12-27,311a120bc983,
+RockChip,immortal,e085183d706c,configs/opkg/distfeeds-18.06-remote.conf,旧机制退出,,未纳入,旧 opkg 资源，当前 APK 不读取，旧脚本对目录的处理不证明已装入,2024-12-27,311a120bc983,
+RockChip,immortal,e085183d706c,configs/opkg/distfeeds-19.07-local.conf,未见调用,,未纳入,未检出按名装入镜像，须区分旧流程对目录批量操作,2024-12-27,311a120bc983,
+RockChip,immortal,e085183d706c,configs/opkg/distfeeds-19.07-remote.conf,未见调用,,未纳入,未检出按名装入镜像，须区分旧流程对目录批量操作,2024-03-27,77ec2a7bbeab,
+RockChip,immortal,e085183d706c,configs/opkg/distfeeds-packages-server.conf,旧机制退出,,未纳入,旧 opkg 资源，当前 APK 不读取，旧脚本对目录的处理不证明已装入,2024-03-27,b683c4252354,
+RockChip,immortal,e085183d706c,data/bg1.jpg,原样保留,data/bg1.jpg,LF摘要相同,Argon 背景，按目标架构选择,2024-03-27,4df50c8d6802,scripts/immortal.sh
+RockChip,immortal,e085183d706c,data/emmc.md,文档留档,,未纳入,旧 README 引用，非构建输入,2024-03-27,a998bcafbbcc,README.md
+RockChip,immortal,e085183d706c,data/openclash/openclash_isp_block_test.sh,合并重写,data/openclash/openclash_isp_block_test.sh,有差异或拆分,保留手动诊断，输出脱敏，不自动改代理,2026-04-11,589eac677466,scripts/immortal.sh
+RockChip,immortal,e085183d706c,data/openclash/openclash_provider_fix.sh,合并重写,data/openclash/openclash_provider_fix.sh|data/openclash/policy.rb|tools/install_policy.py,有差异或拆分,长期覆写，DNS 及规则按模板与本地监听条件生效,2026-10-24,a03762a12857,scripts/immortal.sh
+RockChip,immortal,e085183d706c,immortalwrt/001-download-revert-mirror-hash-check.patch,主动停用,,未纳入,原流程关闭部分下载摘要检查。新仓保留源校验,2026-04-03,2c2273e8e6b6,.github/workflows/build-compose_self.yml
+RockChip,immortal,e085183d706c,immortalwrt/diy-part1.sh,旧流程退出,,未纳入,旧工作流配套资源，未加入当前入口，按整组留档,2026-10-21,95b1306b391e,.github/workflows/immortalwrt_rockchip-docker.yml|.github/workflows/immortalwrt_rockchip.yml|.github/workflows/immortalwrt_rockchip_fwq.yml
+RockChip,immortal,e085183d706c,immortalwrt/diy-part2.sh,旧流程退出,,未纳入,旧工作流配套资源，未加入当前入口，按整组留档,2025-08-26,492b92cb6563,.github/workflows/immortalwrt_rockchip-docker.yml|.github/workflows/immortalwrt_rockchip.yml|.github/workflows/immortalwrt_rockchip_fwq.yml
+RockChip,immortal,e085183d706c,immortalwrt/rockchip/defconfig,旧流程退出,,未纳入,旧工作流配套资源，未加入当前入口，按整组留档,2026-10-21,13582dffc000,.github/workflows/immortalwrt_rockchip-docker.yml|.github/workflows/immortalwrt_rockchip.yml|.github/workflows/immortalwrt_rockchip_fwq.yml
+RockChip,immortal,e085183d706c,immortalwrt/system-Information.sh,旧流程退出,,未纳入,旧工作流配套资源，未加入当前入口，按整组留档,2025-08-26,f8b435eee464,
+RockChip,immortal,e085183d706c,scripts/.zshrc,原样保留,scripts/.zshrc,LF摘要相同,三线共用终端配置,2024-03-27,37552edefda3,scripts/preset-terminal-tools.sh
+RockChip,immortal,e085183d706c,scripts/feeds_settings.sh,合并重写,scripts/feeds_settings.sh|tools/sources.py,有差异或拆分,统一按提交检出和本地 feed 索引，保留专用适配,2024-04-14,0bb1ec768b5a,.github/workflows/build-compose_self.yml
+RockChip,immortal,e085183d706c,scripts/immortal.sh,合并重写,scripts/immortal.sh|scripts/source.sh|patches/workarounds/immortal.sh|patches/workarounds/kconfig.py,有差异或拆分,分开维护长期定制和临时修复。依赖按锁定提交导出，详见差异说明,2026-11-28,1f293d0b8249,.github/workflows/build-compose_self.yml
+RockChip,immortal,e085183d706c,scripts/init-settings.sh,部分迁移,tools/build.py,有差异或拆分,保留主题。未移植批量删除 ULA、错误的 boot/init.sh 调用或 LEDE 的两项服务禁用,2025-10-02,c128eb5128e2,.github/workflows/build-compose_self.yml
+RockChip,immortal,e085183d706c,scripts/preset-clash-core.sh,机制替代,tools/assets.py|locks/assets.json,有差异或拆分,制镜像时校验固定摘要。新仓未被调用的同名包装器已移除,2025-10-26,ecf1d8f21fc6,.github/workflows/build-compose_self.yml
+RockChip,immortal,e085183d706c,scripts/preset-terminal-tools.sh,合并重写,scripts/preset-terminal-tools.sh|tools/sources.py,有差异或拆分,统一按提交检出和本地 feed 索引，保留专用适配,2024-03-27,ef2a894d0432,.github/workflows/build-compose_self.yml
+RockChip,immortal,e085183d706c,scripts/r2s.sh,部分迁移,profiles/targets.json|tools/build.py|tools/assets.py,有差异或拆分,动态设备入口。LAN、主机名和按机型覆盖，简化横幅。风扇和 irqbalance 仅在 R2S 镜像设置,2025-10-02,8f3a70ccaa94,
+RockChip,immortal,e085183d706c,scripts/r5c.sh,部分迁移,profiles/targets.json|tools/build.py,有差异或拆分,动态设备入口。LAN、主机名和按机型覆盖，简化横幅。LEDE 6.1 专用 PCIe 补丁未移植,2025-10-02,2008baaf058c,
+RockChip,immortal,e085183d706c,sort_config.sh,未见调用,,未纳入,独立整理工具，不作为构建依赖。保留原仓供手工调用,2025-10-03,2a68098f2bed,
+RockChip,immortal,e085183d706c,upstream-source.md,机制替代,locks/git.json|docs/sources.csv,有差异或拆分,来源按提交锁定。旧说明留档,2026-10-21,702403a63442,
+x86,immortal,1e12a50cb37e,.github/workflows/build-compose_self.yml,部分迁移,.github/workflows/build.yml|tools/build.py,有差异或拆分,手动矩阵与持久工作区替代分段任务。未接管发布、镜像推送和旧缓存,2026-10-21,a2e1afbd1327,
+x86,immortal,1e12a50cb37e,.github/workflows/build-compose_self_locally.yml,部分迁移,tools/build.py,有差异或拆分,本地执行已接入。未继承任选本地源码树,2026-07-12,6415c85b4867,
+x86,immortal,1e12a50cb37e,.github/workflows/x86-x64-openwrt-docker.yml,旧流程退出,,未纳入,独立旧入口，连同其专用脚本保留在旧分支。无法排除外部触发,2025-08-27,7f5e0dde2f84,
+x86,immortal,1e12a50cb37e,.github/workflows/x86_64_openwrt.yml,旧流程退出,,未纳入,独立旧入口，连同其专用脚本保留在旧分支。无法排除外部触发,2025-08-27,bf3fb22793ea,
+x86,immortal,1e12a50cb37e,.github/workflows/x86_64_openwrt_fwq.yml,旧流程退出,,未纳入,独立旧入口，连同其专用脚本保留在旧分支。无法排除外部触发,2025-08-26,fa6093806bee,
+x86,immortal,1e12a50cb37e,COPYING,原样保留,licenses/x86,LF摘要相同,保留原授权文本,2022-05-28,3972dc9744f6,
+x86,immortal,1e12a50cb37e,Dockerfile,机制替代,tools/build.py,有差异或拆分,旧工作流容器缓存改用 Linux 持久工作区，与固件内 Docker 软件包分开,2023-02-10,6f25b34db0bc,.github/workflows/build-compose_self.yml
+x86,immortal,1e12a50cb37e,README.md,部分迁移,README.md|docs/README.md,有差异或拆分,重写入口和审计说明。旧教程和图示留在原仓,2025-09-01,a4c81ca088ce,
+x86,immortal,1e12a50cb37e,configs/immortal/immortal.config,等效精简,config/immortal-x86.config,删去 6 个被覆盖或无效的选择,保留最终生效的 SSR Plus Rust 客户端、服务端与 Xray，完整解析结果复核见 kconfig-matrix.csv,2026-10-21,b983f86a1363,.github/workflows/build-compose_self_locally.yml|sort_config.sh
+x86,immortal,1e12a50cb37e,configs/immortal/lite.config,待迁移,,未纳入,旧工作流可选配置。新 lite、common、docker 是装包策略，不是此配置的等效替换,2026-10-19,ae82aaf8d5fc,
+x86,immortal,1e12a50cb37e,configs/immortal/merged.config,待迁移,,未纳入,旧工作流可选配置。新 lite、common、docker 是装包策略，不是此配置的等效替换,2026-10-21,cf61f796f430,.github/workflows/build-compose_self_locally.yml|sort_config.sh
+x86,immortal,1e12a50cb37e,configs/immortal/nginx.config,等效保留,configs/immortal/nginx.config,有差异或拆分,两线共用，仅空白行整理,2025-09-01,9d79ccf2a109,scripts/immortal.sh
+x86,immortal,1e12a50cb37e,configs/lean/docker.config,跨分支留档,,未纳入,x86 immortal 主入口不选此组。实验种子另取 LuCI-24.10，不能等同,2026-10-19,760443c2c2b8,
+x86,immortal,1e12a50cb37e,configs/lean/merged.config,跨分支留档,,未纳入,x86 immortal 主入口不选此组。实验种子另取 LuCI-24.10，不能等同,2026-10-19,cc3e4101eb99,
+x86,immortal,1e12a50cb37e,configs/lean/openwrt.config,跨分支留档,,未纳入,x86 immortal 主入口不选此组。实验种子另取 LuCI-24.10，不能等同,2026-10-19,97dc4d18b024,
+x86,immortal,1e12a50cb37e,configs/opkg/1035ac73cc4e59e3,旧机制退出,,未纳入,旧 opkg 资源，当前 APK 不读取，旧脚本对目录的处理不证明已装入,2021-10-23,8dc2e7f5c4e6,
+x86,immortal,1e12a50cb37e,configs/opkg/distfeeds-18.06-local.conf,旧机制退出,,未纳入,旧 opkg 资源，当前 APK 不读取，旧脚本对目录的处理不证明已装入,2024-12-27,adf4f1ac08af,
+x86,immortal,1e12a50cb37e,configs/opkg/distfeeds-18.06-remote.conf,旧机制退出,,未纳入,旧 opkg 资源，当前 APK 不读取，旧脚本对目录的处理不证明已装入,2024-12-27,adf4f1ac08af,
+x86,immortal,1e12a50cb37e,configs/opkg/distfeeds-19.07-local.conf,未见调用,,未纳入,未检出按名装入镜像，须区分旧流程对目录批量操作,2021-11-09,679e3f223432,
+x86,immortal,1e12a50cb37e,configs/opkg/distfeeds-19.07-remote.conf,未见调用,,未纳入,未检出按名装入镜像，须区分旧流程对目录批量操作,2021-11-09,679e3f223432,
+x86,immortal,1e12a50cb37e,configs/opkg/distfeeds-packages-server.conf,旧机制退出,,未纳入,旧 opkg 资源，当前 APK 不读取，旧脚本对目录的处理不证明已装入,2021-10-23,b683c4252354,
+x86,immortal,1e12a50cb37e,data/20.png,文档留档,,未纳入,旧 README 引用，非构建输入,2025-09-01,36cdf42e6e63,README.md
+x86,immortal,1e12a50cb37e,data/bg1.jpg,原样保留,data/x86.jpg,LF摘要相同,Argon 背景，按目标架构选择,2025-12-03,0823a1fdd3bd,scripts/immortal.sh
+x86,immortal,1e12a50cb37e,data/bg2.jpg,未见调用,,未纳入,摘要与 Rockchip bg1.jpg 相同，x86 使用自己的 bg1.jpg,2025-12-03,4df50c8d6802,
+x86,immortal,1e12a50cb37e,data/openclash/openclash_isp_block_test.sh,合并重写,data/openclash/openclash_isp_block_test.sh,有差异或拆分,保留手动诊断，输出脱敏，不自动改代理,2026-04-11,589eac677466,scripts/immortal.sh
+x86,immortal,1e12a50cb37e,data/openclash/openclash_provider_fix.sh,合并重写,data/openclash/openclash_provider_fix.sh|data/openclash/policy.rb|tools/install_policy.py,有差异或拆分,长期覆写，DNS 及规则按模板与本地监听条件生效,2026-04-11,a03762a12857,scripts/immortal.sh
+x86,immortal,1e12a50cb37e,immortalwrt/001-download-revert-mirror-hash-check.patch,主动停用,,未纳入,原流程关闭部分下载摘要检查。新仓保留源校验,2026-03-16,2c2273e8e6b6,.github/workflows/build-compose_self.yml|.github/workflows/build-compose_self_locally.yml
+x86,immortal,1e12a50cb37e,immortalwrt/diy-part1.sh,旧流程退出,,未纳入,旧工作流配套资源，未加入当前入口，按整组留档,2026-10-19,f2e26739f882,.github/workflows/x86-x64-openwrt-docker.yml|.github/workflows/x86_64_openwrt.yml|.github/workflows/x86_64_openwrt_fwq.yml
+x86,immortal,1e12a50cb37e,immortalwrt/diy-part2.sh,旧流程退出,,未纳入,旧工作流配套资源，未加入当前入口，按整组留档,2025-08-26,492b92cb6563,.github/workflows/x86-x64-openwrt-docker.yml|.github/workflows/x86_64_openwrt.yml|.github/workflows/x86_64_openwrt_fwq.yml
+x86,immortal,1e12a50cb37e,immortalwrt/preset-clash-core.sh,旧流程退出,,未纳入,旧工作流配套资源，未加入当前入口，按整组留档,2025-08-26,c46662a5db50,
+x86,immortal,1e12a50cb37e,immortalwrt/system-Information.sh,旧流程退出,,未纳入,旧工作流配套资源，未加入当前入口，按整组留档,2025-08-26,f8b435eee464,
+x86,immortal,1e12a50cb37e,immortalwrt/x86_64/defconfig,旧流程退出,,未纳入,旧工作流配套资源，未加入当前入口，按整组留档,2026-10-21,34b41ca3ddbe,.github/workflows/x86-x64-openwrt-docker.yml|.github/workflows/x86_64_openwrt.yml|.github/workflows/x86_64_openwrt_fwq.yml
+x86,immortal,1e12a50cb37e,scripts/.zshrc,原样保留,scripts/.zshrc,LF摘要相同,三线共用终端配置,2021-10-23,37552edefda3,scripts/preset-terminal-tools.sh
+x86,immortal,1e12a50cb37e,scripts/feeds_settings.sh,合并重写,scripts/feeds_settings.sh|tools/sources.py,有差异或拆分,统一按提交检出和本地 feed 索引，保留专用适配,2023-02-10,0bb1ec768b5a,.github/workflows/build-compose_self.yml|.github/workflows/build-compose_self_locally.yml
+x86,immortal,1e12a50cb37e,scripts/immortal.sh,合并重写,scripts/immortal.sh|scripts/source.sh|patches/workarounds/immortal.sh|patches/workarounds/kconfig.py,有差异或拆分,分开维护长期定制和临时修复。依赖按锁定提交导出，详见差异说明,2026-10-21,7dead267343a,.github/workflows/build-compose_self.yml|.github/workflows/build-compose_self_locally.yml
+x86,immortal,1e12a50cb37e,scripts/init-settings.sh,部分迁移,tools/build.py,有差异或拆分,保留主题。未移植批量删除 ULA、错误的 boot/init.sh 调用或 LEDE 的两项服务禁用,2025-10-02,c128eb5128e2,.github/workflows/build-compose_self.yml|.github/workflows/build-compose_self_locally.yml
+x86,immortal,1e12a50cb37e,scripts/preset-clash-core.sh,机制替代,tools/assets.py|locks/assets.json,有差异或拆分,制镜像时校验固定摘要。新仓未被调用的同名包装器已移除,2025-10-26,ecf1d8f21fc6,.github/workflows/build-compose_self.yml|.github/workflows/build-compose_self_locally.yml
+x86,immortal,1e12a50cb37e,scripts/preset-terminal-tools.sh,合并重写,scripts/preset-terminal-tools.sh|tools/sources.py,有差异或拆分,统一按提交检出和本地 feed 索引，保留专用适配,2023-01-20,ef2a894d0432,.github/workflows/build-compose_self.yml|.github/workflows/build-compose_self_locally.yml
+x86,immortal,1e12a50cb37e,sort_config.sh,未见调用,,未纳入,独立整理工具，不作为构建依赖。保留原仓供手工调用,2025-09-03,2a68098f2bed,

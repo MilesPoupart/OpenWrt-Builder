@@ -10,3 +10,17 @@ optional 下的补丁默认关闭。它们修改的是 packages feed 的构建�
 |adguardhome-1.0.1-go-host.patch|1.0.1-r2 声明 golang1.27/host，替换 Go 后缺少该 provider，且 golang/host 确实能满足源码版本|检查 host Go 版本和实际依赖图，单包重建。官方 provider 恢复或配方修正后停用|
 
 这两份备用补丁仅在 12 月 18 日构建树的配方上做了应用检查。启用或撤销都应更新锁摘要并使旧包缓存失效。
+
+## Kconfig 和其他来源适配
+
+[复核结果](../../docs/kconfig-fix.md) · [排查记录](../../docs/kconfig-cycles.md)
+
+|文件|生效点|退出条件|
+|---|---|---|
+|kconfig.py 中的 IPSEC|两个来源的 Lienol IPsec 应用|上游不再按子模块反向选择 minimal，双遍结果稳定后撤掉对应 rewrite|
+|kconfig.py 中的 DOCKER 和 ECM|LEDE 独立树，索引前|分别验证 dockerd、两个 Docker 前端和非目标 QCA 依赖不再形成循环。仅在新工作树撤销，不在缓存上叠加反向修改|
+|kconfig.py 中的 GENERATOR|ImmortalWrt 的 scripts/package-metadata.pl|上游修复虚拟提供者循环或单向处理互斥时逐项退场。变更时复核菜单和包管理器仍能阻止同时安装两个实现|
+|lede.sh|原适配器结束后，索引前|mt76 已提供 USB 选项或默认 libssh 已满足要求后分别移除。仅对全新树运行一次|
+|immortal.sh|原适配器结束后，索引前|UPX 宿主安装、调用路径已统一后移除。旧 containerd 的 GO_PKG_INSTALL_EXTRA 替换没有命中锁定配方，现为 GO_PKG_INSTALL_ALL:=1，已撤销空操作|
+
+临时脚本按文件名显式调用，不扫描目录。调整适配时更新对应调用与验证记录。锁定源码变化后不应机械刷新摘要。先在独立目录撤下对应分支，重新准备、核对循环数量和最终选择，再决定是否保留。长期的工具检查、设备覆盖、OpenClash 不随补丁撤销。fw4 运行时故障继续跟进上游发行，未引入本地规则覆盖。

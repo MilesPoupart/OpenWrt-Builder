@@ -14,7 +14,7 @@
 
 ## 正式发布前
 
-1. 处理 Kconfig 循环诊断。LEDE 每组观察到 5 处，涉及 iptables、strongSwan、Docker LuCI 等。ImmortalWrt 每组 9 处，涉及 SSR Plus、多个 Mihomo 提供者、strongSwan 和部分未选软件。make defconfig 退出码为 0，关键选择仍在。构建入口保留 defconfig 日志。这些诊断尚未消除。
+1. 处理 Kconfig 循环诊断。LEDE 每组观察到 5 处，涉及 iptables、strongSwan、Docker LuCI 等。ImmortalWrt 每组 9 处，涉及 SSR Plus、多个 Mihomo 提供者、strongSwan 和部分未选软件。make defconfig 退出码为 0，关键选择仍在。构建入口保留 defconfig 日志。首轮时尚未消除，后续[四组验证](kconfig-fix.md)已清零。
 2. 复核未选配方警告。ImmortalWrt 的 cloudflared、tailscale、telegraf 仍引用 golang1.27/host。LEDE 的 msd_lite 和 ustreamer 需检查可选依赖。不能将针对单个配方的修复全局替换。
 3. 首先在空间充足的 runner 做 ImmortalWrt x86 variants 全量编译，核对独立 ImageBuilder 的 APK 签名、manifest 和实际镜像大小。随后对照增量和全新结果，再验证两个 Rockchip 组及单设备回退。检查网口、风扇、首次启动、保留配置升级、OpenClash 解析和 fw4 重载。
 4. 在现有成功的 x86 编译树根目录执行 `python3 /path/to/OpenWrt-Builder/docs/replay-x86.py` 可复查历史装包结果。脚本只使用本地 APK 仓，在临时目录建立模拟根。

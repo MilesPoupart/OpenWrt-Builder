@@ -13,6 +13,7 @@ import tempfile
 from plan import ROOT, DATA, SCOPES, PRESETS, plan, render, symbols, packages
 import sources
 import assets
+import verify_config
 
 GIB = 1024**3
 
@@ -83,6 +84,7 @@ def prepare(g, tree):
     for name in feeds:
         (tree/"feeds"/name).symlink_to(tree/"customfeeds"/name)
     script(distro)
+    run(tree,"bash",ROOT/"patches/workarounds"/(distro+".sh"))
     run(tree,sys.executable,ROOT/"patches/workarounds/tuic-client.py",tree)
     if distro=="lede":
         run(tree,sys.executable,ROOT/"patches/workarounds/fix-python-package-compat.py")
@@ -95,16 +97,24 @@ def prepare(g, tree):
             if s.count("roqos-roqos-core-rc10)")!=1:
                 raise ValueError("Review x86 board.d/02_network")
             p.write_text(s.replace("roqos-roqos-core-rc10)","roqos-roqos-core-rc10|default-string-default-string)"))
+    run(tree,sys.executable,ROOT/"patches/workarounds/kconfig.py",tree,distro,board)
     for name in feeds:
         (tree/"feeds"/name).unlink()
     script("feeds_settings")
     script("preset-terminal-tools")
+    configure(g,tree)
+
+
+def configure(g,tree):
     (tree/".config").write_text(render(g))
     with (tree.parent/(tree.name+"-defconfig.log")).open("w") as log:
-        subprocess.run(["make","defconfig"],cwd=tree,stdout=log,stderr=subprocess.STDOUT,check=True)
+        subprocess.run(["make","defconfig"],cwd=tree,stdout=log,stderr=subprocess.STDOUT,check=True,
+                       env={**os.environ, "LC_ALL":"C"})
     report=tree.parent/(tree.name+"-defconfig.log")
-    diagnostics=[s for s in report.read_text(errors="replace").splitlines()
-                 if "error:" in s.lower() or "does not exist" in s]
+    content=report.read_text(errors="replace")
+    verify_config.check_log(content)
+    diagnostics=[s for s in content.splitlines()
+                 if "does not exist" in s]
     if diagnostics:
         print(f"Review {len(diagnostics)} Kconfig diagnostics in {report}",file=sys.stderr)
         print("\n".join(diagnostics[:20]),file=sys.stderr)
@@ -112,7 +122,11 @@ def prepare(g, tree):
 
 
 def check_config(g, tree):
-    c=symbols((tree/".config").read_text())
+    verify_config.verify(tree)
+    check_symbols(g, symbols((tree/".config").read_text()))
+
+
+def check_symbols(g, c):
     required=["USE_APK","IB","IB_STANDALONE","TARGET_ROOTFS_EXT4FS","TARGET_ROOTFS_SQUASHFS",
               "PACKAGE_luci-app-openclash","PACKAGE_smartdns","PACKAGE_zsh"]
     if any(i["version"]=="docker" for i in g["images"]):
@@ -123,6 +137,14 @@ def check_config(g, tree):
         required.append("GRUB_EFI_IMAGES")
     required.extend(k for k in symbols(render(g)) if "_DEVICE_" in k and k.endswith(tuple(d["profile"] for d in g["devices"].values())))
     required.append("PACKAGE_firewall4")
+    if c.get("PACKAGE_strongswan-minimal")=="y":
+        required.append("PACKAGE_strongswan-mod-"+("kdf" if g["distro"]=="lede" else "openssl"))
+    if c.get("PACKAGE_luci-app-vssr")=="y":
+        required.append("PACKAGE_shadowsocksr-libev-ssr-check")
+    if c.get("PACKAGE_mihomo-meta")==c.get("PACKAGE_mihomo-alpha")=="y":
+        raise ValueError("Conflicting Mihomo variants")
+    if g["distro"]=="immortal" and c.get("PACKAGE_luci-app-ssr-plus_INCLUDE_Mihomo")=="y":
+        required.append("PACKAGE_mihomo-meta")
     missing=[k for k in required if c.get(k)!="y"]
     for dev in g["devices"].values():
         for pkg in dev["drivers"]:
@@ -160,6 +182,15 @@ def outputs(g, tree):
 def overlay(g, device, tree, root):
     d=g["devices"][device]
     shutil.copytree(tree/"files",root,symlinks=True)
+    if d.get("irqbalance"):
+        # Per-image defaults keep the shared package and other devices unchanged.
+        cfg=(tree/"customfeeds/packages/utils/irqbalance/files/irqbalance.config").read_text()
+        cfg,n=re.subn(r"(?m)^(\s*option enabled )'[01]'$", r"\g<1>'1'", cfg)
+        if n!=1:
+            raise ValueError("Review irqbalance defaults")
+        path=root/"etc/config/irqbalance"
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_text(cfg)
     defaults=root/"etc/uci-defaults/99-builder"
     defaults.parent.mkdir(parents=True,exist_ok=True)
     # Preserve custom LAN addresses and hostnames during sysupgrade.
@@ -269,6 +300,7 @@ def execute(g,a,work):
         run(tree,"make","download","-j8")
         run(tree,"make","-j"+str(a.jobs),"world")
         run(tree,"make","diffconfig")
+        check_config(g,tree)
         meta["hashes"]={str(f.relative_to(tree)):digest(f) for f in outputs(g,tree)}
         temp=ref.with_suffix(".tmp")
         temp.write_text(json.dumps(meta,indent=2))

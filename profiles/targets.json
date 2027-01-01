@@ -4,7 +4,7 @@
     "immortal": {"core":"MilesPoupart/immortalwrt@openwrt-25.12","packages":"immortalwrt/packages@openwrt-25.12","luci":"immortalwrt/luci@openwrt-25.12","kernel":"6.12","manager":"apk"}
   },
   "devices": {
-    "r2s": {"target":"rockchip/armv8","profile":"friendlyarm_nanopi-r2s","host":"HarmonyWrt","ip":"192.168.2.1","size":1100,"drivers":["kmod-usb-net-rtl8152"]},
+    "r2s": {"target":"rockchip/armv8","profile":"friendlyarm_nanopi-r2s","host":"HarmonyWrt","ip":"192.168.2.1","size":1100,"irqbalance":true,"drivers":["kmod-usb-net-rtl8152"]},
     "r5c": {"target":"rockchip/armv8","profile":"friendlyarm_nanopi-r5c","host":"MagicWrt","ip":"192.168.3.1","size":1200,"drivers":["kmod-r8125"]},
     "x86": {"target":"x86/64","profile":"generic","host":"MilesWrt","ip":"192.168.4.1","size":1680,"drivers":["kmod-igc","kmod-e1000e"]}
   },

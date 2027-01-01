@@ -8,7 +8,7 @@
 |ImmortalWrt · R5C|docker|192.168.3.1|1200|
 |ImmortalWrt · x86-64|docker|192.168.4.1|1680|
 
-详见[首轮验证记录与待处理的 Kconfig 诊断](docs/verification.md)。
+详见[两仓逐文件迁移核对](docs/file-mapping.md)、[Kconfig 修复和验证](docs/kconfig-fix.md)及[首轮记录](docs/verification.md)。
 
 ## 使用
 
@@ -43,5 +43,5 @@ python3 tools/build.py all --scope primary --preset variants --mode incremental 
 
 - [Git 锁](locks/git.json) 固定源码和适配脚本引用的仓库。[资源锁](locks/assets.json) 校验内核程序、规则库和风扇脚本。软件包配方中的其他下载仍由 OpenWrt 处理。更新锁后先检查 defconfig 的丢项和 feed 警告。
 - [长期覆写](data/openclash/policy.rb) 由构建脚本装入上游 hook。`openclash.config.builder_policy` 默认 auto，可设 provider 或 off。未检测到本地 UDP 6053 或缺少模板规则时仅处理 Provider。`builder_bootstrap` 和 `builder_provider_retry` 仅在设备端填写空格分隔域名。后者只对明确列出的 HTTPS 主机移除 DIRECT。未验证 SmartDNS 上游、代理组和分流前，请按[回归表](docs/openclash-fw4.md)检查。fw4 等待上游正式版本，未覆盖其运行时文件。
-- [临时修复](patches/workarounds/README.md) 包含 TUIC、ImmortalWrt AdGuardHome 1.0.3 以及 LEDE 的 GN 和 Python 适配。其余备用补丁默认关闭。
+- [临时修复](patches/workarounds/README.md) 包含 Kconfig、TUIC、ImmortalWrt AdGuardHome 和 UPX，以及 LEDE 的 GN、Python、mt76 与 libssh 适配。其余备用补丁默认关闭。
 - 产物位于工作区 out 下。预期为 Rockchip sysupgrade 或 x86 combined-efi 的 ext4 和 squashfs 压缩镜像，附清单、配置、SHA-256 和组级 complete.json。完整工具链编译、实际出镜像、升级保留配置和实机联网均需进一步验收。请勿将计划或装包模拟视为已通过刷机验证。

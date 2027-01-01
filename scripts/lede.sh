@@ -304,16 +304,5 @@ export date_version=$(git log -1 --format=%cs)
 sed -i "s/${orig_version}/${orig_version} (${date_version})/g" zzz-default-settings
 popd
 
-# Fix mt76 wireless driver
-pushd package/kernel/mt76
-sed -i '/mt7662u_rom_patch.bin/a\\techo mt76-usb disable_usb_sg=1 > $\(1\)\/etc\/modules.d\/mt76-usb' Makefile
-popd
-
-# Fix libssh
-pushd feeds/packages/libs
-rm -rf libssh
-github_partial_clone openwrt packages use_default_branch libs/libssh libssh
-popd
-
 # Change default shell to zsh
 sed -i '/^root:/s/\/bin\/ash/\/usr\/bin\/zsh/g' package/base-files/files/etc/passwd

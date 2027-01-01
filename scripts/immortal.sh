@@ -29,9 +29,6 @@ fetch sbwml/packages_utils_docker feeds/packages/utils/docker
 fetch sbwml/packages_utils_dockerd feeds/packages/utils/dockerd
 fetch sbwml/packages_utils_runc feeds/packages/utils/runc
 fetch sbwml/packages_utils_containerd feeds/packages/utils/containerd
-# 保留 urfave/cli 的 go:embed 资源，Go 默认源码复制规则会遗漏这些非代码文件。
-sed -i 's|^GO_PKG_INSTALL_EXTRA:=|GO_PKG_INSTALL_EXTRA:=vendor/github.com/urfave/cli/v3/autocomplete/ vendor/github.com/urfave/cli-docs/v3/.*[.]gotmpl |' \
-    feeds/packages/utils/containerd/Makefile
 fetch sbwml/luci-app-dockerman feeds/luci/applications/luci-app-dockerman
 
 mkdir -p package/community
@@ -112,12 +109,6 @@ github_partial_clone immortalwrt luci master applications/luci-app-ustreamer ../
 
 # Add luci-app-ssr-plus
 fetch fw876/helloworld helloworld
-# UPX 是软件包的宿主工具，统一安装和调用 hostpkg 下的版本。
-sed -i 's|$(STAGING_DIR_HOST)/bin/upx|$(STAGING_DIR_HOSTPKG)/bin/upx|g' \
-    helloworld/mihomo/Makefile helloworld/xray-core/Makefile
-sed -i 's|$(STAGING_DIR_HOST)/bin|$(HOST_BUILD_PREFIX)/bin|g' \
-    helloworld/upx/Makefile
-
 # Add luci-app-passwall
 rm -rf ../../customfeeds/luci/applications/luci-app-passwall
 rm -rf ../../customfeeds/luci/applications/luci-app-passwall2
