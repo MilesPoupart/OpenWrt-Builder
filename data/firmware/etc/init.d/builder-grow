@@ -1,0 +1,6 @@
+#!/bin/sh /etc/rc.common
+START=14
+boot() {
+	[ -f /etc/builder-grow.once ] || return 0
+	/usr/libexec/builder boot >/dev/null
+}

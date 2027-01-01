@@ -47,6 +47,12 @@ CHOICES = {
         "增量编译": "incremental",
         "从头编译，保留旧目录": "clean",
     },
+    "startup": {
+        "通用": "standard",
+        "增强 OpenClash": "enhanced",
+        "通用 + 首启扩容": "standard-grow",
+        "增强 OpenClash + 首启扩容": "enhanced-grow",
+    },
     "fetch_mode": {
         "自动选择中转": "auto",
         "GitHub Artifact 中转": "artifact",
@@ -73,10 +79,17 @@ def resolve(form):
         groups = plan(scope, values["preset"], pairs, form["split"], values["docker"])
     except ValueError:
         raise ValueError("自定义组合请填写不重复的源码/设备，例如 lede/r2s,immortal/x86。") from None
+    startup = values["startup"]
+    if startup.endswith("grow"):
+        if form["publish"] and values["stage"] in ("all","image"):
+            raise ValueError("首启扩容仅供自用，请取消发布并确认目标盘尾没有待恢复的数据。")
+        for group in groups:
+            for item in group["images"]:
+                item["name"] += "-autogrow"
     route = values["fetch_mode"]
     if values["stage"] == "relay-test" and route == "local":
         raise ValueError("测试中转时请选择自动、GitHub Artifact 或 Docker Hub 中转。")
-    env = dict(STAGE=values["stage"], MODE=values["mode"], ROUTE=route,
+    env = dict(STARTUP=startup, STAGE=values["stage"], MODE=values["mode"], ROUTE=route,
                FETCH_MODE="local" if route == "local" else "hosted",
                SCOPE=scope, PAIRS=",".join(p.strip() for p in pairs.split(",")),
                PRESET=values["preset"], DOCKER_MODE=values["docker"], SPLIT=str(form["split"]).lower())
@@ -111,6 +124,7 @@ def summary(form, env, groups):
         row("自定义组合", env["PAIRS"], not smoke)
     row("插件版本", form["preset"], not smoke)
     row("预装 Docker", form["docker"], not smoke)
+    row("首次启动", form["startup"], imaging or stage == "plan")
     row("发布到 Release", form["publish"], imaging)
     row("编译方式", form["mode"], compiling)
     row("下载依赖", form["fetch_mode"], compiling or smoke)

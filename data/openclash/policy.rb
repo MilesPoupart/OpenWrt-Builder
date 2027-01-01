@@ -18,8 +18,10 @@ module Policy
     %w[proxy-providers rule-providers].each do |section|
       v.fetch(section, {}).each_value do |provider|
         next unless provider['type'] == 'http'
-        header = provider['header'] ||= {}
-        header['User-Agent'] = [ua] unless header.keys.any? { |k| k.casecmp?('User-Agent') }
+        if ENV['BUILDER_UA'] != '0'
+          header = provider['header'] ||= {}
+          header['User-Agent'] = [ua] unless header.keys.any? { |k| k.casecmp?('User-Agent') }
+        end
         # Explicit opt-in only: a single TLS error or timeout is not proof of blocking.
         host = provider['url'].to_s[%r{\Ahttps://([A-Za-z0-9.-]+)(?=[:/]|$)}, 1]
         if host && blocked.include?(host.downcase) && provider['proxy'] == 'DIRECT'
@@ -28,26 +30,34 @@ module Policy
       end
     end
     rules = v['rules']
-    return v if mode == 'provider' || !rules.is_a?(Array) || !rules.any? { |r| CN.match?(r) }
-    return v unless %w[Custom_Proxy_Domain Custom_Port_Direct].all? { |a| rules.any? { |r| r.start_with?("RULE-SET,#{a},") } }
-    groups = v.fetch('proxy-groups')
+    return v if mode == 'provider'
+    if rules.is_a?(Array)
+      { 'Custom_Proxy_Domain' => [PLAY, 'BUILDER_PLAY'],
+        'Custom_Port_Direct' => [ZT, 'BUILDER_ZT'] }.each do |anchor, (item, flag)|
+        next unless ENV[flag] == '1' && rules.any? { |r| r.start_with?("RULE-SET,#{anchor},") }
+        insert_before(rules, item, anchor)
+      end
+      rules.map! { |s| s.sub(CN, '\1') } if ENV['BUILDER_CN'] == '1'
+    end
+    address = ENV['BUILDER_DNS'].to_s
+    return v unless address.match?(/\A127\.0\.0\.1:\d{1,5}\z/) && address.split(':').last.to_i.between?(1, 65535)
+    return v unless v['dns'].is_a?(Hash) && v['dns']['enable'] != false
+    return v if v['dns']['listen'].to_s.split(':').last == address.split(':').last
+    groups = v.fetch('proxy-groups', [])
     group = groups.find { |g| g['name'].end_with?(' 手动选择') }
-    raise 'missing selector' unless group
+    return v unless group
     by_name = groups.to_h { |g| [g.fetch('name'), g] }
     pending = [group['name']]
     visited = {}
     until pending.empty?
       name = pending.pop
-      raise 'direct fallback' if name == 'DIRECT'
+      return v if name == 'DIRECT'
       next if visited[name] || !by_name.key?(name)
       visited[name] = true
       pending.concat(Array(by_name[name]['proxies']))
     end
-    insert_before(rules, PLAY, 'Custom_Proxy_Domain')
-    insert_before(rules, ZT, 'Custom_Port_Direct')
-    rules.map! { |s| s.sub(CN, '\1') }
     dns = v.fetch('dns')
-    local = ['127.0.0.1:6053']
+    local = [address]
     dns['nameserver'] = %w[8.8.8.8 1.1.1.1].map { |ip| "https://#{ip}/dns-query##{group['name']}" }
     %w[default-nameserver proxy-server-nameserver direct-nameserver].each { |k| dns[k] = local.dup }
     dns['direct-nameserver-follow-policy'] = false

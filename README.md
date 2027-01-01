@@ -16,6 +16,23 @@ OpenWrt Builder 合并了 [OpenWrt_RockChip](https://github.com/MilesPoupart/Ope
 
 首次登录后请立即设置自己的管理员密码。保留配置升级时，优先使用原来的管理地址和密码。登录信息依据 [LEDE](https://github.com/coolsnowwolf/lede#readme)、[ImmortalWrt](https://github.com/MilesPoupart/immortalwrt/tree/openwrt-25.12#readme) 和本仓的首次启动配置整理，尚待新镜像实机验证。
 
+## 系统 → 固件设置
+
+**备份与恢复** 可以按插件或单个文件选择。展开每组查看实际路径。预选项参考启用标记及与 `/rom` 的差异，刷机前请自己核对。旧的 `/rom` 也可能含有个人配置。
+
+- 日常迁移先选需要的插件配置和 OpenClash 订阅。节点与规则文件可以按需保留。SmartDNS 缓存、OpenClash 核心和旧覆写脚本、系统密码及挂载表均排除。
+- SSH 主机密钥、授权公钥、ZeroTier 身份、网络与防火墙配置需单独勾选。身份文件建议只恢复到原设备。恢复网络配置可能改变管理地址。
+- 青龙只收录 `/root/ql/db` 和 `/root/ql/config`。请先停止容器。OpenList 的 SQLite 数据库使用快照备份。恢复数据库前请正常停止服务。旧备份中有未合并日志的数据库会跳过。
+- 恢复时上传自己的备份，核对预览中的新增和覆盖路径，勾选后确认。仅支持标准短路径 tar.gz，压缩包和所选数据各限 32 MiB，解压总量限 128 MiB。某些旧包需先在电脑上整理。建议先下载一份当前配置，恢复后手动重启。
+
+备份含敏感信息，文件未加密。请在可信网络操作，妥善保存，下载后点「清理临时文件」。请勿将备份上传到公开仓库。
+
+**OpenClash** 默认沿用原 DNS 和分流，只为缺少 User-Agent 的 Provider 补充请求头。「增强」预设启用 SmartDNS、Google Play 国内 IP 直连、UDP 9993 直连和 GEOIP 国内规则解析。也可以逐项切换。保存后在 OpenClash 中重新应用配置。若保留了旧版覆写脚本，请先备份个人设置并确认新版入口仍在。
+
+**存储与扩容** 仅支持原始 ext4 第二分区。先备份到其他设备，确认盘尾没有需要找回的数据，再选择下次启动扩容。系统保留分区起点，检查 4K 对齐，将末尾向下对齐至 1 MiB 边界。执行中请勿断电。内核不能立即识别新容量时，按页面提示再重启一次。已有第三分区、独立根挂载、SquashFS 或不支持的布局会跳过。扩容后再次刷机可能重写分区表，请提前备份。
+
+**终端** 可以切换 root 的 Zsh 和 ash，下次 SSH 登录生效。
+
 ## lite 和 full 怎么选
 
 日常上网、使用 OpenClash、异地组网或共享硬盘，选 **lite** 即可。需要在路由器上下载文件、运行媒体服务，或使用 PassWall、AdGuard Home 等插件，选 **full**。同一设备、系统和 Docker 选项下，full 包含 lite 的全部功能。

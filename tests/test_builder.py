@@ -1,3 +1,4 @@
+import os
 import hashlib
 import json
 from pathlib import Path
@@ -213,6 +214,9 @@ class Builder(unittest.TestCase):
             f.write_text(json.dumps(config,ensure_ascii=False),encoding="utf8")
             cmd=["ruby",ROOT/"data/openclash/policy.rb",f,"testUA","auto"]
             subprocess.run(cmd,check=True)
+            self.assertNotIn("dns-query",f.read_text(encoding="utf8"))
+            env=dict(os.environ, BUILDER_DNS="127.0.0.1:6153", BUILDER_CN="1", BUILDER_ZT="1", BUILDER_PLAY="1")
+            subprocess.run(cmd,check=True,env=env)
             data=f.read_text(encoding="utf8")
             self.assertIn("testUA",data)
             self.assertIn("private.test",data)
@@ -220,10 +224,16 @@ class Builder(unittest.TestCase):
             self.assertNotIn("no-resolve",data)
             self.assertLess(data.index("google-play"),data.index("Custom_Proxy_Domain"))
             self.assertLess(data.index("9993"),data.index("Custom_Port_Direct"))
-            subprocess.run(cmd,check=True)
+            subprocess.run(cmd,check=True,env=env)
+            self.assertIn("127.0.0.1:6153",data)
             self.assertEqual(data,f.read_text(encoding="utf8"))
             config["proxy-groups"][0]["proxies"]=["DIRECT"]
-            f.write_text(json.dumps(config),encoding="utf8")
+            f.write_text(json.dumps(config,ensure_ascii=False),encoding="utf8")
+            before=f.read_bytes()
+            subprocess.run(cmd,check=True,env=env)
+            self.assertNotIn("dns-query",f.read_text(encoding="utf8"))
+            self.assertIn("9993",f.read_text(encoding="utf8"))
+            f.write_text("[:invalid",encoding="utf8")
             before=f.read_bytes()
             self.assertNotEqual(subprocess.run(cmd,capture_output=True).returncode,0)
             self.assertEqual(before,f.read_bytes())

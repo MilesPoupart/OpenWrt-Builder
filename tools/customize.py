@@ -60,6 +60,9 @@ def customize(g, tree):
         shutil.copyfile(ROOT/"data/immortal/nginx.config",
                         tree/"customfeeds/packages/net/nginx-util/files/nginx.config")
     else:
+        nginx = tree/"customfeeds/packages/net/nginx-util/files/nginx.config"
+        if nginx.is_file() and (nginx.parent/"restrict_locally").is_file():
+            nginx.write_text(nginx.read_text().replace("#list include 'restrict_locally'", "list include 'restrict_locally'"))
         defaults = tree/"package/lean/default-settings/files/zzz-default-settings"
         date = subprocess.check_output(["git","log","-1","--format=%cs"],cwd=tree,text=True).strip()
         text = "".join(x for x in defaults.read_text().splitlines(True) if "http" not in x and "18.06" not in x)

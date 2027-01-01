@@ -23,6 +23,11 @@ on:
         type: choice
         options: ["按设备默认","带 Docker","不带 Docker","带和不带都要"]
         default: "按设备默认"
+      startup:
+        description: "首次启动设置。扩容仅用于全新 ext4 独占盘，会占用盘尾空间，须取消发布"
+        type: choice
+        options: ["通用","增强 OpenClash","通用 + 首启扩容","增强 OpenClash + 首启扩容"]
+        default: "通用"
       publish:
         description: "生成固件后发布到当天的 Release。取消勾选仅存入 Actions，保留 7 天"
         type: boolean
@@ -57,6 +62,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      STARTUP: ${{ steps.plan.outputs.STARTUP }}
       STAGE: ${{ steps.plan.outputs.STAGE }}
       MODE: ${{ steps.plan.outputs.MODE }}
       FETCH_MODE: ${{ steps.plan.outputs.FETCH_MODE }}
@@ -237,6 +243,7 @@ jobs:
         id: build
         shell: bash
         env:
+          STARTUP: ${{ needs.plan.outputs.STARTUP }}
           GROUP: ${{ matrix.group }}
         run: |
           flags=()
@@ -258,7 +265,7 @@ jobs:
   publish:
     needs: [plan, build]
     if: >-
-      always() && !cancelled() && needs.build.result == 'success' && inputs.publish && github.ref == 'refs/heads/main' &&
+      always() && !cancelled() && needs.build.result == 'success' && inputs.publish && !endsWith(needs.plan.outputs.STARTUP, '-grow') && github.ref == 'refs/heads/main' &&
       (needs.plan.outputs.STAGE == 'all' || needs.plan.outputs.STAGE == 'image')
     runs-on: ubuntu-24.04
     permissions:

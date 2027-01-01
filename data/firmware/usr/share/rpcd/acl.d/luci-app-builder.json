@@ -1,0 +1,58 @@
+{
+  "luci-app-builder": {
+    "description": "固件设置、按需恢复及根分区扩容（仅系统管理员）",
+    "read": {
+      "ubus": {
+        "file": [
+          "exec"
+        ]
+      },
+      "file": {
+        "/usr/libexec/builder status": [
+          "exec"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "file": [
+          "exec"
+        ]
+      },
+      "cgi-io": [
+        "upload",
+        "download"
+      ],
+      "file": {
+        "/tmp/builder-private/restore.tar.gz": [
+          "write"
+        ],
+        "/tmp/builder-private/backup.tar.gz": [
+          "read"
+        ],
+        "/usr/libexec/builder preview": [
+          "exec"
+        ],
+        "/usr/libexec/builder clear": [
+          "exec"
+        ],
+        "/usr/libexec/builder cancel": [
+          "exec"
+        ],
+        "/usr/libexec/builder shell *": ["exec"],
+        "/usr/libexec/builder settings *": [
+          "exec"
+        ],
+        "/usr/libexec/builder export *": [
+          "exec"
+        ],
+        "/usr/libexec/builder restore *": [
+          "exec"
+        ],
+        "/usr/libexec/builder schedule *": [
+          "exec"
+        ]
+      }
+    }
+  }
+}

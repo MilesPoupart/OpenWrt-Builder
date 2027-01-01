@@ -1,0 +1,7 @@
+config options 'main'
+	option ua '1'
+	option dns 'original'
+	option port '6053'
+	option play '0'
+	option zerotier '0'
+	option geoip '0'

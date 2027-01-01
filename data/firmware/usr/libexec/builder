@@ -1,0 +1,123 @@
+#!/usr/bin/ruby
+# LuCI root-only entry point. Never accept pathnames from the browser.
+Encoding.default_external = Encoding::UTF_8
+require_relative '../share/builder/backup'
+require_relative '../share/builder/grow'
+require 'tmpdir'
+ENV['PATH'] = '/usr/sbin:/usr/bin:/sbin:/bin'
+File.umask(0o077)
+DIR = '/tmp/builder-private'
+INPUT = DIR+'/restore.tar.gz'
+OUTPUT = DIR+'/backup.tar.gz'
+KEYS = %w[ua dns port play zerotier geoip bootstrap retry]
+def settings
+  KEYS.to_h do |key|
+    [key, IO.popen(['uci','-q','get','firmware.main.'+key], &:read).strip]
+  end
+end
+
+def save(opts)
+  raise '设置字段不完整' unless opts.keys.sort == KEYS.sort
+  opts.each do |key,v|
+    valid = case key
+            when 'dns' then %w[original smartdns local].include?(v)
+            when 'bootstrap','retry'
+              v.bytesize <= 512 && v.match?(/\A[a-zA-Z0-9. -]*\z/) &&
+                v.split.all? { |host| host.match?(/\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z/) }
+            when 'port' then v.match?(/\A\d{1,5}\z/) && v.to_i.between?(1,65535)
+            else %w[0 1].include?(v)
+            end
+    raise '端口或域名格式不正确' unless valid
+  end
+  IO.popen(['uci','-q','batch'],'w') do |io|
+    io.puts 'set firmware.main=options'
+    opts.each { |key,v| io.puts "set firmware.main.#{key}='#{v}'" }
+    io.puts 'commit firmware'
+  end
+  raise '保存失败' unless $?.success? && settings == opts
+  { message: '已保存。请在 OpenClash 中应用配置，服务会短暂重载。' }
+end
+
+def storage
+  disk = Grow.inspect_root
+  disk[:message] = disk[:target] > disk[:size] ? '可以扩容' : '已无可用尾部空间'
+  disk
+rescue StandardError => e
+  { message: e.is_a?(RuntimeError) ? e.message : '暂不支持此根文件系统或分区布局' }
+end
+
+def action(op, request)
+  ids = request.fetch('ids',[])
+  case op
+  when 'status'
+    { shell: File.readlines('/etc/passwd').find { |l| l.start_with?('root:') }.strip.split(':').last, settings: settings, disk: storage, queued: File.exist?(Grow::REQUEST),
+      last: File.file?(Grow::STATE) ? Grow.read(Grow::STATE) : '',
+      groups: Selective.groups(Selective.paths('/'),'/') }
+  when 'settings' then save(request.fetch('values'))
+  when 'shell'
+    shell = request['shell']
+    raise '仅支持 ash 和 Zsh' unless %w[/bin/ash /usr/bin/zsh].include?(shell) && File.executable?(shell)
+    raise '登录 Shell 更新失败' unless system('sed','-i',"/^root:/s|:[^:]*$|:#{shell}|",'/etc/passwd')
+    { message: '已保存，下次 SSH 登录时生效。' }
+  when 'schedule'
+    disk = Grow.inspect_root
+    raise '磁盘信息已变化，请刷新' unless disk[:key] == request['key'] && disk[:target] > disk[:size]
+    File.open(Grow::REQUEST,'wx') { |io| io.write(disk[:key]); io.fsync }
+    { message: '已安排在下次启动时扩容。重启前可取消。' }
+  when 'cancel'
+    File.unlink(Grow::REQUEST) if File.exist?(Grow::REQUEST)
+    { message: '已取消待执行的扩容。' }
+  when 'boot'
+    if File.file?(Grow::REQUEST)
+      begin
+        result = Grow.run
+      rescue StandardError => e
+        result = e.is_a?(RuntimeError) ? e.message : '扩容失败，请检查启动日志'
+      end
+      File.write(Grow::STATE,result)
+      system('logger','-t','builder-grow',result)
+    end
+    {}
+  when 'export'
+    File.unlink(OUTPUT) if File.exist?(OUTPUT)
+    count = Dir.mktmpdir('export-',DIR) do |temp|
+      Selective.export('/',ids,temp,OUTPUT)
+    end
+    { count: count }
+  when 'preview','restore'
+    raise '请先上传自己的备份' unless File.file?(INPUT) && !File.symlink?(INPUT)
+    File.chmod(0o600,INPUT)
+    original = Digest::SHA256.file(INPUT).hexdigest
+    files, verified, skipped = Selective.scan(INPUT)
+    hash = Digest::SHA256.file(INPUT).hexdigest
+    raise '上传内容已变化，请重试' unless original == hash
+    if op == 'preview'
+      return { groups: Selective.groups(files.keys,'/',true), key: hash, verified: verified, skipped: skipped,
+               existing: files.keys.select { |p| File.exist?('/'+p) } }
+    end
+    raise '备份已更改，请重新预览' unless request['key'] == hash
+    count = Dir.mktmpdir('rollback-',DIR) do |temp|
+      Selective.restore('/',files,ids,temp)
+    end
+    File.unlink(INPUT)
+    { message: "已恢复 #{count} 个文件。请核对设置后手动重启。" }
+  when 'clear'
+    [INPUT,OUTPUT].each { |path| File.unlink(path) if File.exist?(path) }
+    { message: '已清理内存中的备份文件。' }
+  else raise '不支持的操作'
+  end
+end
+
+begin
+  Dir.mkdir(DIR,0o700) unless File.exist?(DIR)
+  stat = File.lstat(DIR)
+  raise '临时目录权限异常' unless stat.directory? && stat.uid.zero? && (stat.mode & 0o077).zero?
+  File.open(DIR+'/lock','a') do |lock|
+    raise '另一项操作正在执行' unless lock.flock(File::LOCK_EX | File::LOCK_NB)
+    op = ARGV.fetch(0)
+    request = JSON.parse([ARGV.fetch(1,'7b7d')].pack('H*'))
+    puts JSON.generate(action(op,request))
+  end
+rescue StandardError => e
+  puts JSON.generate(error: e.is_a?(RuntimeError) ? e.message : "操作失败，请检查文件格式、存储空间和依赖 (#{e.class})")
+end

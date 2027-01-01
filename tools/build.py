@@ -284,6 +284,21 @@ def outputs(g, tree):
 def overlay(g, device, tree, root):
     d=g["devices"][device]
     shutil.copytree(tree/"files",root,symlinks=True)
+    # Image-only settings, applied to both filesystems. The boot guard rejects SquashFS.
+    shutil.copytree(ROOT/"data/firmware",root,dirs_exist_ok=True)
+    for path in ("usr/libexec/builder","etc/init.d/builder-grow"):
+        (root/path).chmod(0o755)
+    link=root/"etc/rc.d/S14builder-grow"
+    link.parent.mkdir(exist_ok=True,parents=True)
+    link.symlink_to("../init.d/builder-grow")
+    if os.environ.get("STARTUP","").endswith("grow"):
+        (root/"etc/builder-grow.once").write_text("first-boot\n")
+    if os.environ.get("STARTUP","").startswith("enhanced"):
+        settings=root/"etc/config/firmware"
+        text=settings.read_text().replace("dns 'original'","dns 'smartdns'")
+        for flag in ("play","zerotier","geoip"):
+            text=text.replace(f"option {flag} '0'",f"option {flag} '1'")
+        settings.write_text(text)
     if d.get("irqbalance"):
         # Per-image defaults keep the shared package and other devices unchanged.
         cfg=(tree/"customfeeds/packages/utils/irqbalance/files/irqbalance.config").read_text()
@@ -297,13 +312,16 @@ def overlay(g, device, tree, root):
     defaults.parent.mkdir(parents=True,exist_ok=True)
     # Preserve custom LAN addresses and hostnames during sysupgrade.
     defaults.write_text(f"""#!/bin/sh
+[ ! -f /sysupgrade.tgz ] && [ ! -f /tmp/sysupgrade.tar ] || exit 0
 case "$(uci -q get network.lan.ipaddr)" in
     192.168.1.1|192.168.1.1/24) uci set network.lan.ipaddr='{d["ip"]}' ;;
 esac
 case "$(uci -q get system.@system[0].hostname)" in
     OpenWrt|ImmortalWrt|LEDE) uci set system.@system[0].hostname='{d["host"]}' ;;
 esac
-[ ! -d /www/luci-static/argon ] || uci set luci.main.mediaurlbase='/luci-static/argon'
+case "$(uci -q get luci.main.mediaurlbase)" in
+    ''|/luci-static/bootstrap) [ ! -d /www/luci-static/argon ] || uci set luci.main.mediaurlbase='/luci-static/argon' ;;
+esac
 exit 0
 """)
     defaults.chmod(0o755)
@@ -564,6 +582,10 @@ def main():
     p.add_argument("--jobs",type=int,default=12)
     a=p.parse_args()
     groups=plan(a.scope,a.preset,a.custom,a.split,a.docker)
+    if os.environ.get("STARTUP","").endswith("grow"):
+        for group in groups:
+            for item in group["images"]:
+                item["name"] += "-autogrow"
     if a.group:
         groups=[g for g in groups if g["id"]==a.group]
     if not groups or a.jobs<1 or (a.stage=="image" and a.mode=="clean"):
