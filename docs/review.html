@@ -44,10 +44,14 @@ select,#search,.memo{font:inherit;color:#183435;background:#fff;border:1px solid
 #comparison th,#comparison td{padding:6px 3px;border-bottom:1px solid #e4ecea}
 #comparison th{background:#eef5f3}#comparison th:first-child{text-align:left}
 #example{margin-bottom:6px}#comparison small{display:block}
+.routerLinks{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 4px}
+.routerLinks a{font-weight:600;border:1px solid #99cabe;border-radius:7px;background:#f3fbf9;color:#115e52;padding:5px 10px;text-decoration:none;font-size:13px}
+.routerLinks a:hover,.routerLinks a:focus-visible{background:#106d5c;color:white}
+.footprint{display:block;color:#47606b;font-size:13px;border-left:3px solid #bad7cf;padding-left:8px;margin:8px 0}
 </style>
 <header><div><b>OpenWrt Builder</b><small>GitHub Actions　/　迁移复核</small><button id="importBtn">导入记录</button><input hidden type="file" accept=".json,application/json" id="file"></div></header>
 <main>
-<div class="intro"><h1>固件与插件复核</h1><p>保留 lite 和 full 两档，Docker 独立选择。四项取舍都在比较旧仓可选配置与新仓基础配置。P2 的两项分别对照同一份基础配置。选择不会触发编译。</p><button id="openApps" class="primary">查看 92 项插件 ↓</button></div>
+<div class="intro"><h1>固件与插件复核</h1><p>保留 lite 和 full 两档，Docker 独立选择。四项取舍都在比较旧仓可选配置与新仓基础配置。P2 的两项分别对照同一份基础配置。选择不会触发编译。</p><button id="openApps" class="primary">查看 92 项插件 ↓</button> <button id="jumpMenus" hidden>复核移到 full 的插件与 LuCI 入口 ↓</button></div>
 <div class="grid">
 <aside class="panel"><div class="row"><b>旧配置进度</b><span id="count"></span></div><progress aria-label="已确认" max="4" value="0"></progress><nav aria-label="旧版本"></nav><button id="summary">查看汇总与导出</button></aside>
 <article class="panel">
@@ -75,6 +79,8 @@ select,#search,.memo{font:inherit;color:#183435;background:#fff;border:1px solid
 <div class="row"><button id="moves">查看 35 项取舍理由</button><button id="compareSources">只看两套源码差异</button></div>
 <p class="muted">lite 有 28 个共同应用。LEDE 额外保留管理页依赖的 OUI。下表按 LuCI 应用计数，Docker 独立选择。移出管理页时，其他功能需要的后台或内核模块仍会保留。</p>
 <p class="muted">同架构按包名对照，x86 两档均只差 OUI。Rockchip 的 full 还差 Adbyby Plus 和 VSSR。筛选“旧 lite 的 35 个额外项”可逐项查看原有平台与取舍依据。</p>
+<details><summary>P2 旧包回放 · lite 减少的 35.69 MiB 去了哪里？</summary><p>34 项是跨设备并集。P2 实际移除 27 个应用包（1.25 MiB）、25 个翻译包（0.06 MiB）及 15 个程序与工具（34.38 MiB），其中包括原先已无界面的 npc 和 nikki。应用包也可能含脚本。包清单逐个指定安装，共享依赖和部分独立后端仍在。</p><p>下方标注仅说明 P2 历史包的模拟结果，与设备当前安装状态分开看。<a href="x86-size-audit.csv">查看逐包明细</a></p></details>
+<div id="menuHelp" class="muted" hidden>点设备名在新标签页打开该机 LuCI，需直连内网并按需登录。只列出采集时已注册的入口。链接不含凭据，复核记录不会发送到路由器。</div>
 <div id="filters">
 <div class="controls">
 <input id="search" type="search" placeholder="搜索插件、包名或用途" aria-label="搜索插件">
@@ -110,11 +116,37 @@ let answers=items.map(()=>({choice:"",note:""})),at=0;
 const catalogue={"arpbind":["网络与接入","固定局域网设备的 IP 与 MAC 对应关系。",["两档","两档","两档","两档"]],"ddns":["网络与接入","将变化的公网地址同步到域名解析记录。",["两档","两档","两档","两档"]],"ddnsto":["网络与接入","通过 DDNSTO 隧道远程访问内网服务。",["两档","两档","两档","两档"]],"easytier":["网络与接入","建立跨网络的虚拟局域网，让异地设备互通。",["两档","两档","两档","两档"]],"eqos":["网络与接入","按设备限制上传和下载速度。",["full","full","full","full"]],"firewall":["网络与接入","管理防火墙区域、访问规则和端口转发。",["两档","两档","两档","两档"]],"frpc":["网络与接入","FRP 客户端，将内网服务转发至远端服务器。",["两档","两档","两档","两档"]],"frps":["网络与接入","FRP 服务端，接收客户端连接并提供转发入口。",["两档","两档","两档","两档"]],"guest-wifi":["网络与接入","配置独立的访客无线网络。",["—","—","full","full"]],"ipsec-server":["网络与接入","提供 IPsec VPN 接入服务。",["full","full","full","full"]],"lucky":["网络与接入","管理端口转发、反向代理和动态域名等服务。",["两档","两档","两档","两档"]],"mwan3":["网络与接入","管理多条外网线路的故障切换和负载均衡。",["—","—","full","full"]],"n2n":["网络与接入","通过虚拟二层网络连接异地设备。",["—","—","—","—"]],"nps":["网络与接入","配置 NPS 内网穿透，转发内网服务。",["—","—","full","full"]],"openvpn-server":["网络与接入","提供 OpenVPN 远程接入服务。",["—","—","full","full"]],"pptp-server":["网络与接入","为旧客户端提供 PPTP 接入。",["full","full","full","full"]],"socat":["网络与接入","在 TCP、UDP 等端点之间转发数据。",["两档","两档","两档","两档"]],"softethervpn":["网络与接入","管理 SoftEther 多协议 VPN。",["—","—","full","full"]],"sqm":["网络与接入","管理队列和带宽，缓解网络满载时的延迟。",["—","—","full","full"]],"tinyproxy":["网络与接入","提供轻量 HTTP 代理服务。",["full","full","full","full"]],"upnp":["网络与接入","允许内网应用动态申请端口映射。",["full","full","full","full"]],"uugamebooster":["网络与接入","管理 UU 游戏加速服务。",["—","—","—","—"]],"wifischedule":["网络与接入","按时间表启停无线网络。",["—","—","full","full"]],"wireguard":["网络与接入","管理 WireGuard 加密隧道和对端。",["full","full","full","full"]],"xlnetacc":["网络与接入","管理迅雷宽带加速服务。",["full","full","full","full"]],"zerotier":["网络与接入","将异地设备加入同一虚拟网络。",["两档","两档","两档","两档"]],"adbyby-plus":["DNS 与分流","使用 Adbyby 规则过滤广告。",["full","—","—","—"]],"adguardhome":["DNS 与分流","提供 DNS 广告过滤、查询记录和访问策略。",["full","full","full","full"]],"homeproxy":["DNS 与分流","基于 sing-box 管理代理节点与分流规则。",["—","—","full","full"]],"mosdns":["DNS 与分流","按域名、上游和规则编排 DNS 查询。",["full","full","full","full"]],"nikki":["DNS 与分流","基于 Mihomo 管理订阅、透明代理与分流。",["full","full","full","full"]],"openclash":["DNS 与分流","管理代理订阅、策略组、DNS 和流量分流。",["两档","两档","两档","两档"]],"passwall":["DNS 与分流","选择代理节点，配置 DNS 和透明分流。",["full","full","full","full"]],"passwall2":["DNS 与分流","管理 PassWall2 的代理节点、路由和访问控制。",["full","full","full","full"]],"smartdns":["DNS 与分流","并发查询多个 DNS 上游，缓存并筛选结果。",["两档","两档","两档","两档"]],"ssr-mudb-server":["DNS 与分流","管理 ShadowsocksR 多用户服务端。",["—","—","full","full"]],"ssr-plus":["DNS 与分流","管理 SSR Plus 代理节点及访问分流。",["full","full","full","full"]],"vssr":["DNS 与分流","通过 VSSR 前端管理多协议代理和分流。",["full","—","—","—"]],"aliyundrive-webdav":["文件与存储","将阿里云盘通过 WebDAV 提供给客户端。",["full","full","full","full"]],"cifs-mount":["文件与存储","将远端 SMB 共享挂载到路由器本地目录。",["两档","两档","两档","两档"]],"diskman":["文件与存储","查看磁盘、分区、文件系统和挂载状态。",["full","full","full","full"]],"dufs":["文件与存储","通过 HTTP 提供目录浏览和文件传输。",["full","full","full","full"]],"filebrowser":["文件与存储","管理 File Browser 网页文件服务。",["—","—","full","full"]],"filemanager":["文件与存储","在 LuCI 内浏览和操作本地文件。",["—","—","full","full"]],"filetransfer":["文件与存储","在浏览器与路由器之间上传、下载文件。",["full","full","full","full"]],"hd-idle":["文件与存储","让长时间空闲的硬盘进入休眠。",["—","—","full","full"]],"kodexplorer":["文件与存储","提供可道云网页文件管理和在线预览。",["full","full","full","full"]],"linkease":["文件与存储","通过易有云远程访问与管理设备文件。",["两档","两档","两档","两档"]],"nfs":["文件与存储","向网络客户端导出本地目录。",["两档","两档","两档","两档"]],"openlist2":["文件与存储","聚合本地与云端存储，提供统一文件入口。",["两档","两档","两档","两档"]],"quickfile":["文件与存储","在 LuCI 内打开 QuickFile 文件管理器。",["两档","两档","两档","两档"]],"rclone":["文件与存储","在本地、网盘和对象存储间同步或挂载文件。",["—","—","full","full"]],"samba4":["文件与存储","将本地目录作为 SMB 共享提供给其他设备。",["两档","两档","两档","两档"]],"vsftpd":["文件与存储","管理 FTP 服务和文件传输权限。",["两档","两档","两档","两档"]],"airplay2":["下载与媒体","将设备用作 AirPlay 2 音频接收端。",["—","—","full","full"]],"aria2":["下载与媒体","管理 HTTP、BT 等多协议下载任务。",["full","full","full","full"]],"minidlna":["下载与媒体","向局域网电视和播放器共享媒体库。",["full","full","full","full"]],"music-remote-center":["下载与媒体","使用 OwnTone 管理音乐库和远程播放。",["—","—","full","full"]],"ps3netsrv":["下载与媒体","向兼容的游戏主机提供网络文件服务。",["—","—","full","full"]],"qbittorrent":["下载与媒体","管理 qBittorrent 下载和做种任务。",["full","full","full","full"]],"transmission":["下载与媒体","管理 Transmission 的 BT 下载与分享。",["—","—","full","full"]],"udpxy":["下载与媒体","把 UDP 组播转换为 HTTP 流供播放器访问。",["full","full","full","full"]],"unblockneteasemusic":["下载与媒体","管理网易云音乐音源替换服务。",["—","—","full","full"]],"ustreamer":["下载与媒体","将摄像头画面作为 MJPEG 视频流发布。",["—","—","full","full"]],"bandix":["监测与通知","统计终端带宽和流量，查看设备用网情况。",["full","full","full","full"]],"netdata":["监测与通知","查看 CPU、内存、磁盘和网络的实时性能图表。",["两档","两档","两档","两档"]],"netspeedtest":["监测与通知","在路由器上执行网络测速。",["full","full","full","full"]],"nlbwmon":["监测与通知","统计局域网各设备的长期流量。",["—","—","full","full"]],"oaf":["监测与通知","识别网络应用，按设备和规则控制访问。",["两档","两档","两档","两档"]],"onliner":["监测与通知","查看在线终端和实时速率。",["full","full","full","full"]],"oui":["监测与通知","根据 MAC 地址前缀识别设备厂商并显示图标。",["两档","—","两档","—"]],"watchcat-plus":["监测与通知","定期检查连接状态，异常时执行恢复动作。",["两档","两档","两档","两档"]],"wechatpush":["监测与通知","将设备状态和网络事件推送到微信等渠道。",["两档","两档","两档","两档"]],"wrtbwmon":["监测与通知","监测局域网设备的带宽和流量。",["两档","两档","两档","两档"]],"autoreboot":["系统与硬件","按计划自动重启路由器。",["full","full","full","full"]],"commands":["系统与硬件","在 LuCI 中配置和执行自定义命令。",["full","full","full","full"]],"cpufreq":["系统与硬件","查看和调整 CPU 频率及调速策略。",["full","full","—","—"]],"design-config":["系统与硬件","设置 Design 主题的外观。",["full","full","full","full"]],"dockerman":["系统与硬件","管理 Docker 镜像、容器、网络和存储卷。",["Docker","Docker","Docker","Docker"]],"irqbalance":["系统与硬件","在多个 CPU 核心之间分配硬件中断。",["两档","两档","两档","两档"]],"oled":["系统与硬件","在兼容 OLED 屏上显示设备状态。",["full","full","—","—"]],"package-manager":["系统与硬件","通过 LuCI 安装、升级和卸载软件包。",["两档","两档","两档","两档"]],"poweroffdevice":["系统与硬件","从管理页面关闭设备电源。",["full","full","full","full"]],"ramfree":["系统与硬件","提供清理内存缓存的操作入口。",["full","full","full","full"]],"store":["系统与硬件","通过应用商店浏览与安装扩展。",["full","full","full","full"]],"taskplan":["系统与硬件","管理定时任务和计划执行的命令。",["full","full","full","full"]],"ttyd":["系统与硬件","在浏览器中打开路由器终端。",["两档","两档","两档","两档"]],"uhttpd":["系统与硬件","配置 uHTTPd 网页服务的监听与访问设置。",["—","—","full","full"]],"usb-printer":["系统与硬件","将 USB 打印机共享给网络客户端。",["full","full","full","full"]],"vlmcsd":["系统与硬件","管理局域网 KMS 兼容服务。",["两档","两档","两档","两档"]],"wol":["系统与硬件","发送网络唤醒数据包，启动支持的设备。",["full","full","full","full"]],"wolplus":["系统与硬件","管理常用唤醒目标，提供扩展网络唤醒操作。",["full","full","full","full"]]};
 const moved={"adbyby-plus":["旧版广告过滤引擎。现网以 SmartDNS 与 OpenClash 为主，没有单独运行证据，保留在 LEDE Rockchip full。",true,false,false,false],"autoreboot":["定时重启与故障恢复用途不同。未见定时重启任务，lite 已有 Watchcat Plus 处理断线。",true,true,true,true],"bandix":["可查看终端速率，但现网已有 wrtbwmon、Netdata 和 nlbwmon 后台。额外采集器留给 full。",true,true,true,true],"commands":["用于创建 LuCI 命令按钮。未见自定义命令需求，日常命令可在 ttyd 执行。",true,true,true,true],"cpufreq":["用于手工调整 CPU 频率与调速策略。仅移出管理页，保留系统调频能力和板级配置。",true,true,false,false],"design-config":["只管理 Design 主题。当前使用 Argon，lite 不再带 Design 设置页及其主题包。",true,true,true,true],"diskman":["分区和格式化属于低频维护。保留挂载支持和共享服务，lite 不含图形化磁盘管理，需在线分区时用 full。",true,true,true,true],"dufs":["额外的 HTTP 文件服务。当前已有 QuickFile、Samba4 和易有云，未发现 Dufs 使用证据。",true,true,true,true],"eqos":["为单个终端限速。未见限速配置，按需在 full 设置，不动基本防火墙和转发。",true,true,true,true],"filebrowser":["另一套浏览器文件服务。lite 已有 QuickFile 文件管理入口。",false,false,true,true],"filemanager":["额外的 LuCI 文件管理界面。基础操作保留 QuickFile，不承诺两者权限功能完全一致。",false,false,true,true],"filetransfer":["单独上传下载入口。QuickFile 已能处理常用文件传输。",true,false,true,false],"guest-wifi":["访客网络需要无线接口和单独策略，向导保留在 x86 full。",false,false,false,true],"hd-idle":["控制机械硬盘休眠。未见休眠策略，保留普通磁盘挂载。外接机械盘需要此功能时选 full。",false,false,true,true],"ipsec-server":["IPsec 服务端无配置证据。保留现用 EasyTier 和 ZeroTier。需要原生 IPsec 客户端接入时选 full。",true,true,true,true],"mwan3":["多 WAN 故障切换和分流需要独立策略。现网未见使用，保留基础多网口与路由能力。",false,false,true,false],"netspeedtest":["网页测速为按需诊断，未见常驻需求。测速页和专用测速工具移至 full。",true,true,true,true],"nlbwmon":["nlbwmon 后台列为全部设备必装。只有独立历史流量报表页移至 x86 full。",false,false,true,false],"oled":["仅用于带屏设备。未发现显示服务使用证据，保留在 Rockchip full。使用屏幕时应选 full。",false,true,false,false],"onliner":["额外在线用户视图。基础客户端列表和现有流量监测仍在，专用实时速率视图移至 full。",true,true,true,true],"openvpn-server":["未发现服务端在用。只需现有组网工具时不必带另一套服务端与证书管理。",false,false,true,true],"oui":["LEDE 的 luci-mod-admin-full 强制依赖 OUI，DHCP 租约页使用其图标。两档都要保留。ImmortalWrt 没有对应页面集成，单独装资源包不会显示图标。",true,false,true,false],"poweroffdevice":["网页关机按钮不需要常驻服务。仍可经 ttyd 关机，习惯网页操作时选 full。",true,true,true,true],"pptp-server":["旧客户端兼容服务，未见使用。只在 full 保留其服务端及管理页。",true,true,true,true],"ramfree":["手动清理缓存的快捷入口。内核仍自行回收内存，lite 移除该按钮。",true,true,true,true],"sqm":["队列整形需要线路速率等设置。未见启用证据，x86 full 保留调优入口。",false,false,true,true],"store":["额外应用商店。lite 保留系统软件包管理器，商店专有应用和安装流程留给 full。",false,true,false,true],"taskplan":["计划任务编辑界面。保留 cron 与插件生成的任务，编辑界面移至 full。",false,true,true,true],"uhttpd":["仅管理 uHTTPd 设置。保留 LuCI 所需 Web 服务，移出单独配置页。",false,false,false,true],"upnp":["自动端口映射未见启用证据。保留防火墙静态转发和 Socat，需要动态映射时选 full。",true,true,true,true],"usb-printer":["网络打印需要 USB 打印机。未见打印服务使用证据，不影响其他 USB 外设。",true,true,true,true],"wifischedule":["按时段开关无线，未见对应任务。保留基础无线功能，调度页放入 x86 full。",false,false,false,true],"wireguard":["移出独立状态页，保留协议支持的现有配置。未见活动隧道，使用专用管理界面时选 full。",true,false,true,false],"wol":["标准网络唤醒页可按需使用，快照无法判断是否偶尔点击。没有已保存的使用证据，暂放 full。",true,true,true,true],"wolplus":["批量目标和增强唤醒入口。未见已配置目标，连同标准唤醒页放入 full。",true,true,true,true]};
 const usage=null;
+const effects={"adbyby-plus": "P2 回放 · 旧 lite 已无此应用包，本轮未节省界面空间。", "autoreboot": "P2 回放 · 移出应用包。未见另行移除专用后端包。", "bandix": "P2 回放 · 移出应用包。移除 bandix。", "commands": "P2 回放 · 移出应用包。未见另行移除专用后端包。", "cpufreq": "P2 回放 · 旧 lite 已无此应用包，本轮未节省界面空间。", "design-config": "P2 回放 · 移出应用包。未见另行移除专用后端包。", "diskman": "P2 回放 · 移出应用包。parted、smartmontools、wipefs 仍在。", "dufs": "P2 回放 · 移出应用包。移除 dufs。", "eqos": "P2 回放 · 移出应用包。保留 kmod-ifb 和 kmod-sched-core。", "filebrowser": "P2 回放 · 移出应用包。未见另行移除专用后端包。", "filemanager": "P2 回放 · 移出应用包。未见另行移除专用后端包。", "filetransfer": "P2 回放 · 旧 lite 已无此应用包，本轮未节省界面空间。", "guest-wifi": "P2 回放 · 移出应用包。未见另行移除专用后端包。", "hd-idle": "P2 回放 · 移出应用包。移除 hd-idle。", "ipsec-server": "P2 回放 · 移出应用包。strongSwan 系列及 xl2tpd 仍在。", "mwan3": "P2 回放 · 旧 lite 已无此应用包，本轮未节省界面空间。", "netspeedtest": "P2 回放 · 移出应用包。移除 homebox 和 ookla-speedtest，保留 iperf3、Python。", "nlbwmon": "P2 回放 · 旧 lite 已无此应用包，本轮未节省界面空间。保留 nlbwmon 后台。", "oled": "P2 回放 · 旧 lite 已无此应用包，本轮未节省界面空间。", "onliner": "P2 回放 · 移出应用包。未见另行移除专用后端包。", "openvpn-server": "P2 回放 · 移出应用包。移除 openvpn-openssl 和 openvpn-easy-rsa，保留 kmod-tun。", "poweroffdevice": "P2 回放 · 移出应用包。未见另行移除专用后端包。", "pptp-server": "P2 回放 · 移出应用包。移除 pptpd，保留 ppp。", "ramfree": "P2 回放 · 移出应用包。未见另行移除专用后端包。", "sqm": "P2 回放 · 移出应用包。移除 sqm-scripts。", "store": "P2 回放 · 移出应用包。保留 taskd 和 luci-lib-taskd。", "taskplan": "P2 回放 · 移出应用包。未见另行移除专用后端包。", "uhttpd": "P2 回放 · 移出应用包。保留 uhttpd，LuCI 仍依赖它。", "upnp": "P2 回放 · 移出应用包。移除 miniupnpd-nftables。", "usb-printer": "P2 回放 · 移出应用包。移除 p910nd，保留 kmod-usb-printer。", "wifischedule": "P2 回放 · 移出应用包。移除 wifischedule。", "wireguard": "P2 回放 · 旧 lite 已无此应用包，本轮未节省界面空间。", "wol": "P2 回放 · 移出应用包。与 wolplus 共用的 etherwake 已移除。", "wolplus": "P2 回放 · 移出应用包。与 wol 共用的 etherwake 已移除。"};
+const menuHosts=[];
+const menuNotes={};
+const deviceMenus=null;
 const actions=["","保留现状","加入两档","仅放 full","移除","按备注调整"];
 const optionsFor=k=>k==="dockerman"?["","保留独立开关","按备注调整"]:actions;
 let edits={},dockerChoice="";
 const rows=Object.entries(catalogue).sort(([a],[b])=>a.localeCompare(b));
 const devices=["R2S","R5C","P2"];
+if(deviceMenus){
+ $("menuHelp").hidden=false;
+ $("jumpMenus").hidden=false;
+ $("jumpMenus").onclick=()=>jump("promoted");
+ $("moves").textContent="复核 34 项并打开 LuCI";
+}
+function addMenus(info,k){
+ if(!deviceMenus?.[k])return;
+ const links=el("div","");links.className="routerLinks";
+ deviceMenus[k].forEach((path,i)=>{
+  if(!path)return;
+  const label=devices[i]+(k==="wireguard"&&i===2?" 状态":"")+" ↗";
+  const link=el("a",label);
+  link.href="http://"+menuHosts[i]+"/cgi-bin/luci/admin/"+path;
+  link.target="_blank";link.rel="noopener noreferrer";link.referrerPolicy="no-referrer";
+  link.title=devices[i]+" · "+k+" · "+path;
+  link.setAttribute("aria-label","打开 "+devices[i]+" 的 "+k+" 管理页");
+  links.append(link);
+ });
+ if(links.childElementCount)info.append(links);
+ if(menuNotes[k])info.append(el("small",menuNotes[k]));
+}
 const reasons=[];
 const comparisons=[
  ["R2S","lede-rockchip","OpenWrt_RockChip","以 vsftpd 为例，基准选中了它，旧 full 没选。旧 full 另外选了 Samba4 等 16 个应用。Samba4 已在新 lite 中。"],
@@ -126,6 +158,11 @@ const positive=s=>!!s && s!=="—" && s!=="仅确认安装";
 
 const addOption=(id,title,value)=>$(id).add(new Option(title,value));
 for(const cat of new Set(rows.map(([,r])=>r[0])))addOption("cat",cat,cat);
+if(deviceMenus){
+ const rows=Object.values(deviceMenus),n=rows.filter(row=>row.some(Boolean)).length;
+ addOption("filter","有 LuCI 入口（"+n+"）","linked");
+ addOption("filter","无 LuCI 入口（"+(rows.length-n)+"）","unlinked");
+}
 if(usage){
  $("localInfo").hidden=!reasons.length;
  addOption("filter","配置或使用并集（不含 Docker）","active");
@@ -171,6 +208,7 @@ function renderApps(){
   if((filter==="moved"||filter==="promoted")&&(!moved[k]||(scope!==""&&!moved[k][Number(scope)+1])))continue;
   if(filter==="legacy"&&!tiers.every(t=>t==="—"))continue;
   if(filter==="marked"&&!edits[k])continue;
+  if(["linked","unlinked"].includes(filter)&&(!deviceMenus?.[k]||deviceMenus[k].some(Boolean)!==(filter==="linked")))continue;
   if(filter==="active"&&(k==="dockerman"||!signals.some(positive)))continue;
   if(filter==="installed"&&(!signals.includes("仅确认安装")||signals.some(s=>s!=="—"&&s!=="仅确认安装")))continue;
   if(/^d[012]$/.test(filter)&&signals[filter[1]]==="—")continue;
@@ -197,6 +235,8 @@ function renderApps(){
    signals.forEach((s,i)=>line.append(el(positive(s)?"strong":"span",devices[i]+" "+s+(i<2?"　":""))));
    info.append(line);
   }
+  addMenus(info,k);
+  if(effects[k]){const t=el("small",effects[k]);t.className="footprint";info.append(t)}
   if(moved[k]){
    const [why,...before]=moved[k];
    const reason=el("details","");reason.open=["moved","promoted","diff"].includes(filter);
@@ -239,7 +279,7 @@ function reset(filter=""){
 function jump(filter){if(filter!==undefined)reset(filter);$("catalog").scrollIntoView()}
 $("resetFilters").onclick=()=>reset();
 $("openApps").onclick=()=>jump();
-$("moves").onclick=()=>jump("moved");
+$("moves").onclick=()=>jump(deviceMenus?"promoted":"moved");
 $("compareSources").onclick=()=>jump("diff");
 $("r5docker").onchange=e=>{dockerChoice=e.target.value;save()};
 $("finish").onclick=()=>{show(items.length);$("results").scrollIntoView()};

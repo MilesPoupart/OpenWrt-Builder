@@ -8,6 +8,23 @@ DOCS = Path(__file__).resolve().parents[1] / "docs"
 
 
 class OfflineReview(unittest.TestCase):
+    def test_historical_size_review(self):
+        html = (DOCS / "review.html").read_text(encoding="utf8")
+        self.assertIn("const deviceMenus=null;", html)
+        self.assertIn("const menuHosts=[];", html)
+        effects = json.loads(html.split("const effects=", 1)[1].split(";\n", 1)[0])
+        self.assertEqual(len(effects), 34)
+        with (DOCS / "x86-size-audit.csv").open(encoding="utf-8-sig", newline="") as src:
+            rows = list(csv.DictReader(src))
+        self.assertEqual(len({r["包名"] for r in rows}), 1046)
+        for field, count, size in [("旧 lite", 966, 1000344548), ("现 lite", 899, 962920750),
+                                   ("模拟再移除组（未应用）", 41, 384028326)]:
+            subset = [r for r in rows if r[field] not in ("", "0")]
+            self.assertEqual((len(subset), sum(int(r["安装字节"]) for r in subset)), (count, size))
+        apps = {r["包名"].removeprefix("luci-app-") for r in rows if r["本轮变化"] == "移除界面"}
+        self.assertEqual(len(apps), 27)
+        self.assertTrue(apps <= effects.keys())
+
     def test_review_coverage(self):
         html = (DOCS / "review.html").read_text(encoding="utf8")
 

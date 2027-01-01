@@ -1,6 +1,6 @@
 # 两档固件与独立 Docker 选项
 
-[35 项旧版取舍和两源差异](lite-audit.md) · [四组插件对照](plugin-apps.csv) · [48 项配置回放](tier-matrix.csv) · [选择规则](../profiles/targets.json)
+[P2 安装体积与后端审计](x86-size-audit.md) · [35 项旧版取舍和两源差异](lite-audit.md) · [四组插件对照](plugin-apps.csv) · [48 项配置回放](tier-matrix.csv) · [选择规则](../profiles/targets.json)
 
 ## 建议与取舍
 
