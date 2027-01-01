@@ -26,6 +26,34 @@ class Relay(unittest.TestCase):
                 result=subprocess.check_output(["make","FILE="+name,"HASH="+h*64],cwd=tree,text=True)
                 self.assertEqual("miss" not in result,hit)
 
+    def test_bootstrap_needs_real_archive_before_cache_hits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree=Path(tmp)
+            (tree/"include").mkdir()
+            (tree/"dl").mkdir()
+            (tree/"include/download.mk").write_text(
+                "define Download\n  $(DL_DIR)/$(FILE):\n\t@touch $$@\nendef\n")
+            (tree/"Makefile").write_text("""
+DL_DIR:=dl
+HASH:="""+"a"*64+"""
+include include/download.mk
+$(foreach FILE,host cached missing,$(eval $(call Download)))
+DOWNLOAD_DIRS = bulk
+download: ready
+\t@$(foreach dir,$(DOWNLOAD_DIRS),$(MAKE) $(dir);)
+ready: dl/host
+\t@test -f dl/host && touch ready
+bulk: dl/cached dl/missing
+""")
+            relay.prefetch(tree, {"host":"a"*64, "cached":"a"*64})
+            self.assertEqual({p.name for p in (tree/"dl").iterdir()}, {"host","missing"})
+
+    def test_bootstrap_failure_stops_before_network_retry(self):
+        with patch.object(relay.build,"run",side_effect=subprocess.CalledProcessError(2,"make")) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                relay.prefetch(Path("."), {})
+            run.assert_called_once()
+
     def test_changed_commit_and_corruption(self):
         with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,GITHUB_RUN_ID="50"):
             os.environ.pop("GITHUB_OUTPUT",None)

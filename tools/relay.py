@@ -65,6 +65,14 @@ def inventory(work,groups):
     return dict(refs=refs,downloads=downloads,pools=pools)
 
 
+def prefetch(tree, known):
+    # Run upstream's download prerequisites with real archives before applying
+    # the remote inventory. An empty DOWNLOAD_DIRS skips only the bulk fetch.
+    build.run(tree, "make", "download", "DOWNLOAD_DIRS=", "-j4", "V=s")
+    mark_cached(tree, known)
+    sources.retry(lambda: build.run(tree, "make", "download", "-j4"))
+
+
 def mark_cached(tree,known):
     # In the disposable hosted tree only. A filename alone never proves a hit.
     include=tree/"include/download.mk"
@@ -114,8 +122,7 @@ def stage(work,groups,have,out,smoke=False):
             (tree/"dl").mkdir(exist_ok=True)
             (tree/"dl").rmdir()
             (tree/"dl").symlink_to(downloads)
-            mark_cached(tree,have["downloads"])
-            sources.retry(lambda:build.run(tree,"make","download","-j4"))
+            prefetch(tree, have["downloads"])
     if smoke:
         inputs.add(TEST)
         data=b"OpenWrt Builder relay test\n"
