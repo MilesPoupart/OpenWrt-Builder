@@ -4,7 +4,5 @@ __pycache__/
 /.cache/
 .env
 *.log
-/docs/device-usage.csv
-/docs/review-local.html
-/docs/device-review.json
-/docs/device-menus.json
+/docs/
+/AGENTS.md

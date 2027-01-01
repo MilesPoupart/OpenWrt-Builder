@@ -35,7 +35,7 @@ OpenWrt Builder 合并了 [OpenWrt_RockChip](https://github.com/MilesPoupart/Ope
 - **P2 full** 另有 HomeProxy、OpenVPN 服务端、SQM 队列管理、Transmission、Rclone、硬盘休眠和 nlbwmon 长期流量报表。其他版本也保留 nlbwmon 统计后台。启用 OpenVPN 服务端前，请将示例证书和私钥换成自己的。
 - **LEDE** 采用 Linux 6.18，带 OUI 设备厂商识别。R2S 和 R5C 的 LEDE full 还带 Adbyby Plus 和 VSSR。**ImmortalWrt** 采用 Linux 6.12。
 
-[完整插件对照表](docs/plugin-apps.csv)按系统和架构列出 LuCI 应用。预装插件仍需按用途配置和启用。
+具体预装包可在镜像目录的 `installed.manifest` 中查看。预装插件仍需按用途配置和启用。
 
 ## 下载与识别镜像
 

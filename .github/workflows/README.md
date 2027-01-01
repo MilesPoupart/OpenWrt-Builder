@@ -19,7 +19,7 @@
 ## 参数与默认值
 
 - **scope** 决定设备范围。`primary` 使用下表，`lede-all` 和 `immortal-all` 各选三台，`r2s-compare` 选两套 R2S，`all` 选全部六组。`custom` 允许在同名输入框中填写逗号分隔的组合，例如 `lede/r2s,immortal/r5c,immortal/x86`。
-- **preset** 决定插件。`published` 采用下表的默认档位，表外实验组合默认 lite。`lite`、`full` 各选一档，`variants` 同时生成两档。具体内容见[插件分档](../../docs/plugin-tiers.md)。
+- **preset** 决定插件。`published` 采用下表的默认档位，表外实验组合默认 lite。`lite`、`full` 各选一档，`variants` 同时生成两档。具体内容见[固件版本说明](../../README.md)。
 - **docker** 独立于插件档位。`auto` 仅为 ImmortalWrt R5C 和 x86 开启，`enabled` 全开，`disabled` 全关，`both` 为每档生成带和不带 Docker 的版本。
 - **split** 控制 Rockchip 设备是否分开编译。默认同一源码下的 R2S 与 R5C 共用包池，分别生成根文件系统。勾选后两台单独编译。不同源码和架构始终分开。
 
@@ -33,7 +33,7 @@
 
 | stage | 执行内容 | 可下载产物 |
 | --- | --- | --- |
-| `plan` | 测试并生成构建矩阵 | 计划、离线复核页及清单 |
+| `plan` | 测试并生成构建矩阵 | `plan.json` |
 | `verify` | 准备源码和 feeds，检查菜单、依赖与 Kconfig | 验证报告、可用配置和日志 |
 | `pool` | 编译工具链、软件包和 ImageBuilder，保留在 runner | 无，供后续制镜像使用 |
 | `image` | 使用已有成功包池制作镜像 | 固件和校验文件 |
@@ -58,8 +58,8 @@
 ## 维护资料
 
 - [源码锁](../../locks/git.json)和[资源锁](../../locks/assets.json)记录仓库提交、核心程序、规则库和风扇脚本。更新后先跑 `verify`。
-- [长期 OpenClash 策略](../../data/openclash/policy.rb)及[回归检查](../../docs/openclash-fw4.md)与[临时兼容补丁](../../patches/workarounds/README.md)分别维护。
-- [两仓迁移对照](../../docs/file-mapping.md) · [Kconfig 排查](../../docs/kconfig-fix.md) · [验证记录](../../docs/verification.md) · [离线复核页](../../docs/review.html)
+- [长期 OpenClash 策略](../../data/openclash/policy.rb)随固件安装。[临时兼容补丁](../../patches/workarounds/)由构建脚本逐项调用。更新上游版本后，先在新工作区验证，再撤下已失效的补丁及调用。
+- [设备与插件配置](../../profiles/targets.json)定义版本、默认地址和选包范围。成品以镜像目录中的 installed.manifest 为准。
 
 <details>
 <summary>开发测试与工作流内部命令</summary>

@@ -1,4 +1,3 @@
-import csv
 import hashlib
 from pathlib import Path
 import sys
@@ -68,18 +67,3 @@ class Configuration(unittest.TestCase):
                     else:
                         self.assertFalse(dest.exists())
             self.assertIn("option enabled '0'",cfg.read_text())
-
-    def test_legacy_index(self):
-        def rows(name):
-            with (ROOT/"docs"/name).open(encoding="utf-8-sig") as f:
-                return list(csv.DictReader(f))
-        src = {(r["profile"],r["file"]):r["LF_sha256_prefix"] for r in rows("files.csv")}
-        mapping = rows("legacy-files.csv")
-        self.assertEqual(len(src),len(mapping))
-        for r in mapping:
-            role = "x86" if r["来源"] == "x86" else "r2" if r["分支"] == "LuCI-25.12" else "r5"
-            self.assertEqual(src.pop((role,r["原文件"])),r["LF_SHA256前12位"])
-            self.assertTrue(r["判断依据"])
-            for name in filter(None, r["新仓路径"].split("|")):
-                self.assertTrue((ROOT/name).is_file(), name)
-        self.assertFalse(src)

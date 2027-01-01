@@ -1,4 +1,3 @@
-import csv
 import hashlib
 import json
 from pathlib import Path
@@ -166,18 +165,22 @@ class Builder(unittest.TestCase):
         with self.assertRaises(ValueError):
             symbols("CONFIG_A=y\n# CONFIG_A is not set")
 
-    def test_manifest(self):
-        with (ROOT/"docs/manifest.csv").open(encoding="utf-8-sig") as f:
-            names={r["name"] for r in csv.DictReader(f) if r["x86"]}
-        images=plan("custom","variants","immortal/x86",docker="both")[0]["images"]
-        from plan import requested_packages
-        self.assertEqual([len(packages(i,names)) for i in images],[931,938,1031,1038])
-        self.assertEqual([len(requested_packages(i,names)) for i in images],[925,932,1031,1038])
-        lite, lite_docker, full, full_docker = [set(packages(i,names)) for i in images]
-        self.assertTrue(lite < full and lite_docker < full_docker)
-        self.assertTrue(lite < lite_docker and full < full_docker)
-        self.assertEqual(lite_docker-lite,full_docker-full)
-        self.assertTrue(all("kmod-igc" in packages(i,names) for i in images))
+    def test_image_variants_from_shared_pool(self):
+        from plan import DATA, requested_packages
+        for group in plan("all", "variants", docker="both"):
+            pool = {p for item in group["images"] for p in item["required"]}
+            pool.update(DATA["docker"] + DATA["full_packages"] + DATA["excluded_packages"])
+            for device, config in group["devices"].items():
+                names = pool | set(config["drivers"])
+                images = {(i["version"], i["docker"]): set(requested_packages(i, names))
+                          for i in group["images"] if i["device"] == device}
+                for enabled in (False, True):
+                    self.assertLess(images["lite", enabled], images["full", enabled])
+                for version in DATA["versions"]:
+                    base, docker = images[version, False], images[version, True]
+                    self.assertTrue(set(config["drivers"]) <= base <= docker)
+                    self.assertEqual(docker - base, set(DATA["docker"]))
+                    self.assertFalse(docker & set(DATA["excluded_packages"]))
 
     def test_pin(self):
         for value in LOCK.values():
