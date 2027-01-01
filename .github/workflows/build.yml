@@ -33,10 +33,10 @@ on:
         options: ["增量编译","从头编译，保留旧目录"]
         default: "增量编译"
       fetch_mode:
-        description: "编译时从哪里下载依赖？中转失败时可改用编译机直连"
+        description: "如何传回缺少的依赖？自动模式优先用 Artifact 传小文件，Docker Hub 传大文件"
         type: choice
-        options: ["GitHub 预下载，传回缺少的文件","编译机直连"]
-        default: "GitHub 预下载，传回缺少的文件"
+        options: ["自动选择中转","GitHub Artifact 中转","Docker Hub 中转","编译机直连"]
+        default: "自动选择中转"
       split:
         description: "同一源码的 R2S 和 R5C 分开编译。通常留空，共用软件包可节省时间和空间"
         type: boolean
@@ -60,6 +60,8 @@ jobs:
       STAGE: ${{ steps.plan.outputs.STAGE }}
       MODE: ${{ steps.plan.outputs.MODE }}
       FETCH_MODE: ${{ steps.plan.outputs.FETCH_MODE }}
+      ROUTE: ${{ steps.plan.outputs.ROUTE }}
+      can_probe: ${{ steps.hub.outputs.ready }}
       SCOPE: ${{ steps.plan.outputs.SCOPE }}
       PAIRS: ${{ steps.plan.outputs.PAIRS }}
       PRESET: ${{ steps.plan.outputs.PRESET }}
@@ -74,6 +76,11 @@ jobs:
         env:
           DISPATCH: ${{ toJSON(inputs) }}
         run: python3 .github/dispatch.py
+      - id: hub
+        if: github.ref == 'refs/heads/main' && steps.plan.outputs.ROUTE == 'auto'
+        env:
+          READY: ${{ secrets.DOCKER_TOKEN != '' && secrets.DOCKER_USERNAME != '' }}
+        run: echo "ready=$READY" >> "$GITHUB_OUTPUT"
       - run: python3 -m unittest discover -s tests -v
       - name: Save build plan
         if: steps.plan.outputs.STAGE == 'plan'
@@ -98,6 +105,9 @@ jobs:
         run: python3 tools/upstream.py
   inventory:
     needs: plan
+    permissions:
+      actions: read
+      contents: read
     env: &build_env
       STAGE: ${{ needs.plan.outputs.STAGE }}
       MODE: ${{ needs.plan.outputs.MODE }}
@@ -117,6 +127,11 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tools/relay.py inventory
+      - name: 首次编译时对比现有下载样本
+        if: needs.plan.outputs.can_probe == 'true' && needs.plan.outputs.STAGE != 'relay-test'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/transfer.py probe
       - uses: actions/upload-artifact@v7
         with:
           name: inventory-${{ github.run_id }}
@@ -126,6 +141,9 @@ jobs:
           retention-days: 1
 
   prefetch:
+    outputs:
+      digest: ${{ steps.transfer.outputs.digest }}
+      channel: ${{ steps.transfer.outputs.channel }}
     needs: [plan, inventory]
     env: *build_env
     runs-on: ubuntu-24.04
@@ -159,7 +177,15 @@ jobs:
         with:
           path: ${{ runner.temp }}/hosted/**/mirrors
           key: git-v1-${{ needs.plan.outputs.STAGE == 'relay-test' && 'test' || 'build' }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: 选择中转方式并发送增量
+        id: transfer
+        env:
+          ROUTE: ${{ needs.plan.outputs.ROUTE }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_TOKEN: ${{ secrets.DOCKER_TOKEN }}
+        run: python3 .github/transfer.py send
       - uses: actions/upload-artifact@v7
+        if: steps.transfer.outputs.channel == 'artifact'
         with:
           name: delta-${{ github.run_id }}
           path: ${{ runner.temp }}/delta/
@@ -177,7 +203,13 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: 分段接收并校验 Docker Hub 增量
+        if: needs.prefetch.outputs.channel == 'docker'
+        env:
+          DIGEST: ${{ needs.prefetch.outputs.digest }}
+        run: python3 .github/transfer.py pull
       - uses: actions/download-artifact@v8
+        if: needs.prefetch.outputs.channel == 'artifact'
         with:
           name: delta-${{ github.run_id }}
           path: ${{ runner.temp }}/delta

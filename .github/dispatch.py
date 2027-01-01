@@ -48,7 +48,9 @@ CHOICES = {
         "从头编译，保留旧目录": "clean",
     },
     "fetch_mode": {
-        "GitHub 预下载，传回缺少的文件": "hosted",
+        "自动选择中转": "auto",
+        "GitHub Artifact 中转": "artifact",
+        "Docker Hub 中转": "docker",
         "编译机直连": "local",
     },
 }
@@ -71,7 +73,11 @@ def resolve(form):
         groups = plan(scope, values["preset"], pairs, form["split"], values["docker"])
     except ValueError:
         raise ValueError("自定义组合请填写不重复的源码/设备，例如 lede/r2s,immortal/x86。") from None
-    env = dict(STAGE=values["stage"], MODE=values["mode"], FETCH_MODE=values["fetch_mode"],
+    route = values["fetch_mode"]
+    if values["stage"] == "relay-test" and route == "local":
+        raise ValueError("测试中转时请选择自动、GitHub Artifact 或 Docker Hub 中转。")
+    env = dict(STAGE=values["stage"], MODE=values["mode"], ROUTE=route,
+               FETCH_MODE="local" if route == "local" else "hosted",
                SCOPE=scope, PAIRS=",".join(p.strip() for p in pairs.split(",")),
                PRESET=values["preset"], DOCKER_MODE=values["docker"], SPLIT=str(form["split"]).lower())
     return env, groups
@@ -107,7 +113,7 @@ def summary(form, env, groups):
     row("预装 Docker", form["docker"], not smoke)
     row("发布到 Release", form["publish"], imaging)
     row("编译方式", form["mode"], compiling)
-    row("下载依赖", form["fetch_mode"], compiling)
+    row("下载依赖", form["fetch_mode"], compiling or smoke)
     row("分开编译 R2S 和 R5C", form["split"], not smoke)
     if not smoke:
         count = sum(len(g["images"]) for g in groups)
