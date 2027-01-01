@@ -88,8 +88,7 @@ def prepare(g, tree):
     run(tree,sys.executable,ROOT/"patches/workarounds/tuic-client.py",tree)
     if distro=="lede":
         run(tree,sys.executable,ROOT/"patches/workarounds/fix-python-package-compat.py")
-    else:
-        run(tree,sys.executable,ROOT/"patches/workarounds/adguard_go.py",tree)
+    run(tree,sys.executable,ROOT/"patches/workarounds/feeds.py",tree,distro)
     if distro=="immortal" and board=="x86":
         p=target/"base-files/etc/board.d/02_network"
         s=p.read_text()
@@ -260,7 +259,57 @@ def image(g, item, tree, files, out):
         (out/"sha256sums").write_text("".join(digest(f)+"  "+f.name+"\n" for f in sorted(out.iterdir())))
 
 
+def artifact_path(out):
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"],"a") as stream:
+            print(f"images={out}",file=stream)
+
+
+def verify_group(g, work):
+    """Prepare once, check only requested images and release scratch space."""
+    from check_matrix import replay
+    capacity(work,15)
+    out=Path(tempfile.mkdtemp(prefix="verify-"+g["id"]+"-",dir=work/"out"))
+    artifact_path(out)
+    report={"group":g["id"],"fingerprint":fingerprint(g),"passed":False,"checks":[]}
+    path=out/"verification.json"
+    path.write_text(json.dumps(report,indent=2))
+    print("Report:",out,flush=True)
+    with tempfile.TemporaryDirectory(dir=work,prefix="verify-") as scratch:
+        root=Path(scratch)
+        tree=root/"openwrt"
+        os.environ["TREE"]=str(tree)
+        try:
+            prepare(g,tree)
+            shutil.copy2(tree/".config",out/"pool.config")
+            seen={}
+            for item in g["images"]:
+                pair=g["distro"]+"/"+item["device"]
+                single=plan("custom",item["version"],pair)[0]
+                seed=render(single)
+                if seed not in seen:
+                    seen[seed]=replay(single,tree,None,root)
+                _,_,_,_,_,count,sha=seen[seed]
+                report["checks"].append(dict(image=item["name"],config_sha256=sha,
+                                             enabled_package_symbols=count))
+            report["passed"]=True
+        finally:
+            log=root/"openwrt-defconfig.log"
+            if log.exists():
+                shutil.copy2(log,out/"defconfig.log")
+                report["dependency_warnings"]=sum("does not exist" in line
+                    for line in log.read_text(errors="replace").splitlines())
+            path.write_text(json.dumps(report,indent=2))
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+            print("###",g["id"],file=f)
+            print(f"Verified {len(report['checks'])} image selections. "
+                  f"Dependency warnings: {report.get('dependency_warnings',0)}.",file=f)
+
+
 def execute(g,a,work):
+    if a.stage=="verify":
+        return verify_group(g,work)
     if a.stage=="prepare":
         capacity(work,15)
         tree=Path(tempfile.mkdtemp(dir=work,prefix="check-"+g["id"]+"-"))/"openwrt"
@@ -313,15 +362,13 @@ def execute(g,a,work):
         folder.mkdir()
         image(g,item,tree,outputs(g,tree),folder)
     (out/"complete.json").write_text(json.dumps({"key":key,"group":g},indent=2))
-    if os.environ.get("GITHUB_OUTPUT"):
-        with open(os.environ["GITHUB_OUTPUT"],"a") as stream:
-            print(f"images={out}",file=stream)
+    artifact_path(out)
     print("Verified:",out)
 
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("stage",choices=["plan","config","prepare","pool","image","all"],nargs="?",default="plan")
+    p.add_argument("stage",choices=["plan","config","prepare","verify","pool","image","all"],nargs="?",default="plan")
     p.add_argument("--scope",choices=SCOPES,default="primary")
     p.add_argument("--preset",choices=PRESETS,default="published")
     p.add_argument("--custom",default="")

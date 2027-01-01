@@ -223,10 +223,9 @@ github_partial_clone sbwml openwrt_pkgs use_default_branch luci-app-zerotier luc
 sed -i 's|admin/services/zerotier|admin/vpn/zerotier|g' luci-app-zerotier/root/usr/share/luci/menu.d/luci-app-zerotier.json
 
 # Add luci-app-ustreamer
-rm -rf ../../customfeeds/packages/multimedia/ustreamer
+# Keep the locked LEDE ustreamer recipe with kmod-video-core.
 rm -rf ../../customfeeds/luci/applications/luci-app-ustreamer
 github_partial_clone immortalwrt luci master applications/luci-app-ustreamer ../../customfeeds/luci/applications/luci-app-ustreamer
-github_partial_clone immortalwrt packages master multimedia/ustreamer ../../customfeeds/packages/multimedia/ustreamer
 
 # Add luci-app-wolplus
 rm -rf ../../customfeeds/luci/applications/luci-app-wolplus

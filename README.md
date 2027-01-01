@@ -10,7 +10,14 @@
 
 详见[两仓逐文件迁移核对](docs/file-mapping.md)、[Kconfig 修复和验证](docs/kconfig-fix.md)及[首轮记录](docs/verification.md)。
 
-## 使用
+## GitHub Actions
+
+打开 Actions → OpenWrt Builder → Run workflow。默认 plan 生成构建计划，下载并解压 artifact 后可打开 [review.html](docs/review.html) 逐项复核旧版配置。选择只保存在浏览器，可导出 JSON 或复制摘要，不会自动修改构建。
+
+选择 verify 在 main 的自托管 runner 上检查配置，按组选取设备和版本，保留验证报告与可用的配置、日志，正常退出或抛出异常时清理临时源码。选择 all 完整构建，pool 只编译包池，image 从已有池出镜像。无需登录 runner 执行命令。
+
+<details>
+<summary>开发测试与工作流内部命令</summary>
 
 在仓库根目录运行。计划和配置生成仅需 Python 3.10+。真实准备与编译使用装好 OpenWrt 编译依赖的 Linux 或 WSL，普通用户运行。测试 OpenClash 策略还需要 Ruby 和 YAML。
 
@@ -32,16 +39,18 @@ python3 tools/build.py image --scope custom --custom immortal/x86 --preset commo
 python3 tools/build.py all --scope primary --preset variants --mode incremental --jobs 12
 ```
 
+</details>
+
 - `primary` 选表中三条线。`lede-all`、`immortal-all` 各选三台，`r2s-compare` 对照两套 R2S，`all` 覆盖六种组合。`custom` 传入逗号分隔的发行版/设备对。表外三组为实验目标。
 - `published` 按表选版，实验目标默认 common。`variants` 同时请求 lite、common、docker。common 从完整清单移除 Docker 组，lite 再去掉指定 NAS 包。为兼容历史命名，LEDE R2S lite 保留原 NAS 和语言，common 仅保留简中翻译。具体列表见 [目标定义](profiles/targets.json)。
 - 按发行版和目标架构分池。两台 Rockchip 同时选择时使用多设备配置，`--split` 强制独立。跨发行版、跨架构、不同设备集合均不共享二进制包。`image` 需要同设备集合和相容的成功池，可用 variants 池单独出 common 或 lite。
 - `incremental` 在输入指纹一致且关键产物校验通过后重用编译树。缺失则新建。`clean` 新建独立编译树，保留下载镜像和旧池。`image` 不接受 clean。失败的增量任务不标记为成功。不会自动删除旧目录。
 - 默认工作区 `~/owrt-build`，用 `OWRT_WORK` 设置原生 Linux 目录。WSL 同时检查虚拟盘和宿主卷，默认 `OWRT_HOST_DRIVE=/mnt/d`，请按 VHDX 所在卷设置。新池至少 110 GiB，已建池编译 25 GiB，验证和制镜像 15 GiB。这些是每组启动门槛，多组保留的空间会累加。
-- [手动 Action](.github/workflows/build.yml) 默认只规划。main 上的真实构建使用带 12900F 标签的持久 Linux x64 runner，按组串行。再次单独制镜像需要相同工作区。通过校验的组上传独立 artifact，保留 7 天。不会发布 Release 或刷机。
+- [GitHub Actions](.github/workflows/build.yml) 默认只规划。main 上的真实构建使用带 12900F 标签的持久 Linux x64 runner，按组串行。再次单独制镜像需要相同工作区。通过校验的组上传独立 artifact，保留 7 天。不会发布 Release 或刷机。
 
 ## 维护
 
 - [Git 锁](locks/git.json) 固定源码和适配脚本引用的仓库。[资源锁](locks/assets.json) 校验内核程序、规则库和风扇脚本。软件包配方中的其他下载仍由 OpenWrt 处理。更新锁后先检查 defconfig 的丢项和 feed 警告。
 - [长期覆写](data/openclash/policy.rb) 由构建脚本装入上游 hook。`openclash.config.builder_policy` 默认 auto，可设 provider 或 off。未检测到本地 UDP 6053 或缺少模板规则时仅处理 Provider。`builder_bootstrap` 和 `builder_provider_retry` 仅在设备端填写空格分隔域名。后者只对明确列出的 HTTPS 主机移除 DIRECT。未验证 SmartDNS 上游、代理组和分流前，请按[回归表](docs/openclash-fw4.md)检查。fw4 等待上游正式版本，未覆盖其运行时文件。
-- [临时修复](patches/workarounds/README.md) 包含 Kconfig、TUIC、ImmortalWrt AdGuardHome 和 UPX，以及 LEDE 的 GN、Python、mt76 与 libssh 适配。其余备用补丁默认关闭。
+- [临时修复](patches/workarounds/README.md) 包含 Kconfig、TUIC、两套源码的 feed 依赖 和 UPX，以及 LEDE 的 GN、Python、mt76 与 libssh 适配。其余备用补丁默认关闭。
 - 产物位于工作区 out 下。预期为 Rockchip sysupgrade 或 x86 combined-efi 的 ext4 和 squashfs 压缩镜像，附清单、配置、SHA-256 和组级 complete.json。完整工具链编译、实际出镜像、升级保留配置和实机联网均需进一步验收。请勿将计划或装包模拟视为已通过刷机验证。

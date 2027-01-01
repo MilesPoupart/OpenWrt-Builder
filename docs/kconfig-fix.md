@@ -49,6 +49,8 @@ python3 -m unittest discover -s tests -v
 
 同一方法适用于 lede-x86、immortal-rockchip 和 immortal-x86。每次 prepare 都会建立独立目录，注意剩余空间。
 
-## 仍待处理
+## Actions 复验
 
-LEDE 的 msd_lite 与 ustreamer 分别报告 luci-app-xupnpd 和 video-support 缺失。ImmortalWrt 的 cloudflared、tailscale 和 telegraf 仍引用 golang1.27/host。这些是依赖索引警告，未通过全局替换来消音。没有执行 make world、实际打包、启动、升级、VPN 或网络实机测试。不能从本轮配置验证推断所有产物可用。
+[复验明细](actions-matrix.csv) 保留四组验证树的 32 种配置。每行的缺失依赖数来自所属组准备日志，四组均为零。所有配置无循环且二次解析稳定。相对上表，ImmortalWrt 16 份摘要相同，LEDE 16 份只多了 ustreamer 与 luci-app-ustreamer 两行未选中声明，启用及模块选择均不变。
+
+LEDE 直接使用锁定 packages 的 ustreamer 6.67，依赖 kmod-video-core，取消同版本跨源覆盖。msd_lite 与 ImmortalWrt 四个 Go 配方见[临时修复](../patches/workarounds/README.md)。未执行完整编译、打包、启动或升级测试。

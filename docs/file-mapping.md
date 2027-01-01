@@ -6,16 +6,17 @@
 
 按三个分支的 Git 树逐路径核对，忽略 CRLF 差异后核对原审计表的 SHA-256 前 12 位。三个分支均无路径或内容摘要差异。RockChip 使用远端指定提交，本地的 e426c29 和 ff72d74 更旧。x86 用已核对与远端一致的本地提交，未将未提交修改混进分支统计。
 
-|旧仓与分支|文件|有对应实现|未见调用|待迁移或确认|旧链退出或留档|
+|旧仓与分支|文件|有对应实现|Actions 归档|待复核|旧链退出或留档|
 |---|---:|---:|---:|---:|---:|
 |[RockChip LuCI-25.12](https://github.com/MilesPoupart/OpenWrt_RockChip/tree/533e6fcff429013a9c821402c092a2f0af7197b6) · LEDE 主线|39|21|6|1|11|
-|[RockChip immortal](https://github.com/MilesPoupart/OpenWrt_RockChip/tree/e085183d706caebedcd763ae617d365c408dbd83) · R5C 主线|40|18|3|2|17|
+|[RockChip immortal](https://github.com/MilesPoupart/OpenWrt_RockChip/tree/e085183d706caebedcd763ae617d365c408dbd83) · R5C 主线|40|18|4|1|17|
 |[x86 immortal](https://github.com/MilesPoupart/OpenWRT_x86_x64/tree/1e12a50cb37e74b5caff5b46e774162f139474bd) · 远端 HEAD|39|16|4|2|17|
-|合计|118|55|13|5|45|
+|合计|118|55|14|4|45|
 
 有对应实现包括 14 条部分迁移，不能视为完全等效。最后一列有独立工作流、文档、跨分支副本、旧包管理器资源及历史内核适配。所有未纳入文件均留在旧仓。RockChip main 不参与迁移。另附 x86 main 的 29 条历史路径，未计入主表。
 
-静态命中列只列完全匹配文件路径的脚本、工作流和说明，含注释，不能代替调用分析。例如两个 RockChip 主入口均会运行由设备名展开的脚本，配置文件也按输入动态选择。最后变更来自 [files.csv](files.csv) 的 first-parent 记录，不能当作最后使用时间。未见调用仅表示当前入口和已检查的脚本中无有效调用证据，外部 raw 链接和手工运行仍有可能。
+静态命中列只列完全匹配文件路径的脚本、工作流和说明，含注释，不能代替调用分析。例如两个 RockChip 主入口均会运行由设备名展开的脚本，配置文件也按输入动态选择。最后变更来自 [files.csv](files.csv) 的 first-parent 记录，不能当作最后使用时间。
+按 GitHub Actions 作为唯一构建入口。三个提交共 12 份工作流都支持 workflow_dispatch，其中 6 份还支持 repository_dispatch。oprk 的 35 份 Worker 日志（2026-11-01 至 11-28，14 份 LuCI-25.12、21 份 immortal）与 x86p2 的 38 份（2026-12-07 至 12-18）均指向 build-compose_self.yml 与 workflow_dispatch。日志数不等于成功构建数。公开 API 限流，样本不能证明其他入口从未使用。
 
 ## LuCI-25.12 主线
 
@@ -47,11 +48,20 @@
 |x86 immortal merged.config|1043|48|4|历史合并结果，未等效复原|
 |x86 immortal lite.config|159|487|35|新 lite 为镜像减包策略，不能代替这份独立配置|
 
-另有 RockChip immortal 的 wwan.config 共 39 个符号，21 个不在旧默认配置。主入口未列出，单独保留为待确认扩展。
+[离线逐项复核](review.html) 使用当前锁定源码，对各旧输入加对应设备后做两轮 defconfig，与新仓对应常用种子比较。双方均未额外注入 Docker。仅计实际包名且选为 y 的应用和模块，按新增 / 减少列出。最终装包还要核对镜像 manifest。
 
-## 可优先归档的候选
+|旧配置|LuCI 应用|内核模块|注意事项|
+|---|---|---|---|
+|R2S full|+16 / −1|+66 / −1|Rust 客户端最终关闭|
+|R5C merged|+6 / −2|+79 / −2|少 Nikki 和 OLED|
+|x86 merged|+0 / −1|+135 / −1|少 TaskPlan 和 kmod-r8168|
+|x86 lite|+1 / −27|+58 / −84|增加 IRQBalance，TurboACC 未生效|
+
+RockChip immortal 的 wwan.config 共 39 个取消选择项，未被工作流加载，直接归档。
+
+## Actions 归档依据
 
 - LuCI-25.12 的 create-acl.sh、remove-upx.sh 最近一次记录为 2024-03-27，主流程未调用。merge_config.py 依赖空缺的 empty.config，full_old.config 未列入输入。
-- 三线的 19.07 模板共六份未见按名复制。x86 两份自 2021-11-09 未改。不能据此删除旧 LEDE 实际复制过的其余模板。
-- 两份 sort_config.sh 可能是手工工具。x86 bg2.jpg 与 RockChip bg1.jpg 摘要一致，x86 入口取另一张图。
-- 旧工作流按整组留档。即使没有其他脚本引用，仍可能通过手动事件触发，不归入“未见调用”。
+- 三线的 19.07 模板共六份，批量替换可命中 distfeeds*.conf，未见装入固件。x86 两份自 2021-11-09 未改。不能据此删除旧 LEDE 实际复制过的其余模板。
+- 两份 sort_config.sh 没有 Actions 调用。x86 bg2.jpg 与 RockChip bg1.jpg 摘要一致，x86 入口取另一张图。
+- 旧工作流按整组留档。即使没有其他脚本引用，仍可能通过手动事件触发，单列为旧链留档。

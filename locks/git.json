@@ -30,7 +30,6 @@
   "immortalwrt/luci@openwrt-25.12": "5dac2a419ba34bf1c300a7aa54e0afc09489515d",
   "immortalwrt/openwrt-tmate": "b7c269c4ea4b7832483a582394fa3198d0d849a5",
   "immortalwrt/packages": "d24cf88c4424b5956d400ffa3360e65609d23dcd",
-  "immortalwrt/packages@master": "d24cf88c4424b5956d400ffa3360e65609d23dcd",
   "immortalwrt/packages@openwrt-24.10": "c9704be2555700c0a887c1be6e6af8266eb7cd26",
   "immortalwrt/packages@openwrt-25.12": "d9d90fbce5d96da98e82d631cdc9601fca70882b",
   "jerrykuku/lua-maxminddb": "1f8934f38a611d6e7407825a626ca6ebeec3f200",

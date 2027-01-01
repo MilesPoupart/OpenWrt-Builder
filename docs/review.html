@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>固件版本取舍 · OpenWrt Builder</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#183435;background:#f3f6f5;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main,header>div{width:min(1040px,92%);margin:auto}header{background:#102e31;color:#fff}header>div,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header>div{padding:16px 0}header b{font-size:17px;letter-spacing:.4px}header b:before{content:"";display:inline-block;width:17px;height:17px;border:4px double #69e4be;transform:rotate(45deg);margin:0 15px 0 6px;vertical-align:-5px}
+header small{color:#b0cfc9}button,textarea{font:inherit}button{cursor:pointer;background:#fff;color:inherit;border:1px solid #ccdad7;padding:8px 15px;border-radius:8px;font-weight:550}button:hover{border-color:#178572}button:disabled{opacity:.42;cursor:default}
+button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #edab48;outline-offset:2px}button.primary{background:#106d5c;color:white;border-color:#106d5c}button.primary:hover{background:#0a594b}
+header button{background:transparent;color:#f3fffb;border-color:#537170;padding:5px 13px;font-size:14px}header button:hover{border-color:white}
+h1{margin:0;font-size:clamp(25px,3vw,32px);letter-spacing:-1px}h2{font-size:23px;margin:6px 0 4px;line-height:1.4}p{margin:4px 0 12px}.muted,small{color:#576f70;font-size:13px}.intro{margin:28px 0 20px}.intro p{margin:3px 0;color:#526969;font-size:14px}
+.grid{display:grid;grid-template-columns:278px 1fr;gap:22px;align-items:start}.panel{border:1px solid #dbe5e1;border-radius:15px;background:white;box-shadow:0 4px 10px #16393505;min-width:0}
+aside{padding:18px 14px 12px}aside .row{margin:0 6px}progress{display:block;width:calc(100% - 12px);height:7px;accent-color:#17846f;margin:10px 6px 19px;border:0;border-radius:8px;overflow:hidden}
+progress::-webkit-progress-bar{background:#e9efed}progress::-webkit-progress-value{background:#148571}
+nav{display:grid;gap:6px}nav button{display:flex;text-align:left;align-items:center;gap:11px;border-color:transparent;padding:10px 8px;font-size:14px;font-weight:600;line-height:1.4}nav small{display:block;font-weight:400;margin-top:3px}nav i{background:#edf2f0;font:600 13px/29px system-ui;border-radius:50%;width:29px;text-align:center;flex:none}nav .done i{background:#15715d;color:white}
+nav [aria-current=step]{background:#e7f6ef;border-color:#bbdfd1;color:#115644}article{padding:24px 28px}.tag{font-size:12px;color:#0b725f;font-weight:650;letter-spacing:1px}
+code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;color:#506769}
+details{margin:10px 0 1px;overflow-wrap:anywhere}summary{cursor:pointer;color:#0e6659;font-weight:600}details code{display:block;margin:8px 0 12px;font-size:12px;line-height:1.65}.evidence{margin:17px 0;padding:12px 15px;background:#f3f7f7;border-radius:9px;font-size:14px}.evidence p{margin:0 0 6px}.evidence p:last-child{margin:0}
+fieldset{padding:0;margin:0;border:0;display:grid;gap:9px;min-width:0}legend{font-weight:650;margin-bottom:9px}
+.option{padding:11px 13px;border:1px solid #dce4e1;border-radius:9px;display:flex;gap:11px;align-items:flex-start;cursor:pointer}.option:hover{border-color:#5fa594}.option:has(:checked){background:#effaf5;border-color:#11826a;box-shadow:0 0 0 1px #11826a}.option:focus-within{outline:2px solid #e7a442}
+.option b{font-size:15px}.option small{display:block;margin-top:2px}.option em{font:600 12px system-ui;color:#08654c;background:#d9f2e6;border-radius:5px;margin-left:9px;padding:2px 7px}input{accent-color:#11745e;width:17px;height:17px;flex:none;margin:4px 0}
+textarea{width:100%;resize:vertical;border:1px solid #cfddda;border-radius:8px;padding:8px 11px;font-size:14px;display:block;min-height:56px;margin:5px 0 15px}#noteLabel{display:block;font-size:14px;margin-top:13px}footer{margin:18px 2px 32px;color:#526969;font-size:13px}
+#status{min-height:22px;color:#0c6956;font-size:14px;overflow-wrap:anywhere}.link{border:0;background:transparent;font-size:13px;color:#526969;padding:6px 2px}.answer{padding:15px 0;border-bottom:1px solid #dce4e1}.answer p{margin:4px 0;overflow-wrap:anywhere;white-space:pre-wrap}.answer button{float:right;margin-left:12px;font-size:13px}#results .row{margin-top:22px}#summary{width:100%;margin-top:12px;font-size:14px}#summary[aria-current=step]{color:#08654c;background:#e7f6ef}
+[hidden]{display:none!important}@media(max-width:740px){.grid{grid-template-columns:1fr;gap:12px}.intro{margin:17px 0 12px}article{padding:18px 16px}aside{padding:12px}nav{grid-template-columns:1fr 1fr;gap:3px}nav button{font-size:13px;padding:6px;gap:6px}nav small{font-size:11px}nav i{width:23px;line-height:23px}header small{display:none}header b{font-size:15px}header button{padding:5px 9px;font-size:13px}progress{margin-bottom:10px}h2{font-size:21px}button{padding:8px 11px}#summary{margin-top:6px;padding:5px}.row{gap:8px}}
+</style>
+<header><div><b>OpenWrt Builder</b><small>GitHub Actions　/　迁移复核</small><button id="importBtn">导入记录</button><input hidden type="file" accept=".json,application/json" id="file"></div></header>
+<main>
+<div class="intro"><h1>哪些旧版固件还要保留？</h1><p>只决定旧版 Actions 选项的去向。三条常用发布线照常保留。选择不会触发编译或修改仓库。</p></div>
+<div class="grid">
+<aside class="panel"><div class="row"><b>复核进度</b><span id="count"></span></div><progress aria-label="已确认" max="4" value="0"></progress><nav aria-label="旧版本"></nav><button id="summary">查看汇总与导出</button></aside>
+<article class="panel">
+<section id="step">
+<div class="tag" id="tag"></div><h2 id="heading" tabindex="-1"></h2><code id="path"></code>
+<div id="evidence" class="evidence"></div><fieldset><legend>迁移方式</legend><div id="options" style="display:grid;gap:8px"></div></fieldset>
+<label id="noteLabel" for="note">备注 <small>可选，填写想保留的插件、硬件或例外</small></label><textarea id="note" rows="2" maxlength="800" placeholder="例如，只需保留 Samba4 和 Rclone"></textarea>
+<div class="row"><button id="prev">上一步</button><button id="clear" class="link">撤销本项选择</button><button class="primary" id="next"></button></div>
+</section>
+<section id="results" hidden><h2 tabindex="-1" id="resultTitle">复核汇总</h2><p class="muted">未选的项目保留待定。复制汇总发回对话，或把导出的 JSON 文件附在对话里。</p><div id="list"></div><div class="row"><button id="resume">继续复核</button><button id="copy">复制汇总</button><button class="primary" id="export">导出 JSON</button></div><textarea id="text" hidden readonly rows="7" aria-label="复核结果"></textarea></section>
+</article></div>
+<footer><span id="storage"></span><span id="status" role="status"></span><div>按当前锁定源码解析旧配置，与各自常用种子相比，均未追加 Docker。只统计选为 y 的包，不代表已安装。</div></footer>
+</main>
+<script>
+const changes=[{"group":"lede-rockchip","device":"r2s","file":"full.config","extra_apps":["luci-app-cifs-mount","luci-app-frpc","luci-app-frps","luci-app-hd-idle","luci-app-lucky","luci-app-n2n","luci-app-nfs","luci-app-oled","luci-app-openvpn-server","luci-app-ps3netsrv","luci-app-rclone","luci-app-samba4","luci-app-softethervpn","luci-app-sqm","luci-app-ustreamer","luci-app-uugamebooster"],"missing_apps":["luci-app-vsftpd"],"extra_kmods":["kmod-ath","kmod-ath11k","kmod-ath11k-pci","kmod-bonding","kmod-br-netfilter","kmod-crypto-chacha20poly1305","kmod-crypto-michael-mic","kmod-dax","kmod-dm","kmod-dummy","kmod-fs-cifs","kmod-fs-msdos","kmod-fs-netfs","kmod-fs-ntfs","kmod-fs-smbfs-common","kmod-i2c-algo-bit","kmod-ikconfig","kmod-ipt-conntrack-extra","kmod-ipt-ipopt","kmod-ipt-iprange","kmod-ipt-offload","kmod-ipt-physdev","kmod-ipt-socket","kmod-keys-encrypted","kmod-keys-trusted","kmod-md-mod","kmod-md-raid0","kmod-md-raid1","kmod-md-raid10","kmod-md-raid456","kmod-media-controller","kmod-mhi-bus","kmod-mt7915-firmware","kmod-mt7921u","kmod-mt7925-common","kmod-mt7925-firmware","kmod-mt7925e","kmod-mt7925u","kmod-mt792x-usb","kmod-nf-ipvs","kmod-nft-bridge","kmod-nft-netdev","kmod-nls-cp932","kmod-nls-cp936","kmod-nls-cp950","kmod-nls-ucs2-utils","kmod-ovpn","kmod-phy-realtek","kmod-qcom-qmi-helpers","kmod-qmi_wwan_f","kmod-qmi_wwan_q","kmod-qrtr","kmod-qrtr-mhi","kmod-random-core","kmod-rt2800-lib","kmod-rt2800-usb","kmod-rt2x00-lib","kmod-rt2x00-usb","kmod-sched-cake","kmod-sched-connmark","kmod-shortcut-fe","kmod-shortcut-fe-cm","kmod-sound-core","kmod-tpm","kmod-usb-audio","kmod-video-core"],"missing_kmods":["kmod-rfkill"]},{"group":"immortal-rockchip","device":"r5c","file":"merged.config","extra_apps":["luci-app-filemanager","luci-app-homeproxy","luci-app-samba4","luci-app-uhttpd","luci-app-ustreamer","luci-app-vlmcsd"],"missing_apps":["luci-app-nikki","luci-app-oled"],"extra_kmods":["kmod-ata-ahci","kmod-ata-artop","kmod-ata-core","kmod-ata-piix","kmod-ata-sil24","kmod-ata-via-sata","kmod-batman-adv","kmod-bonding","kmod-br-netfilter","kmod-crypto-chacha20poly1305","kmod-crypto-kpp","kmod-crypto-lib-chacha20","kmod-crypto-lib-chacha20poly1305","kmod-crypto-lib-curve25519","kmod-crypto-lib-poly1305","kmod-crypto-md4","kmod-cryptodev","kmod-dax","kmod-dm","kmod-ebtables","kmod-ebtables-ipv4","kmod-ebtables-ipv6","kmod-fs-autofs4","kmod-ikconfig","kmod-ip6tables-extra","kmod-ipt-compat-xtables","kmod-ipt-filter","kmod-ipt-hashlimit","kmod-ipt-iface","kmod-ipt-ipmark","kmod-ipt-ipv4options","kmod-ipt-nat6","kmod-ipt-offload","kmod-ipt-physdev","kmod-ipt-proto","kmod-ipt-raw6","kmod-ipt-tee","kmod-ipt-u32","kmod-keys-encrypted","kmod-keys-trusted","kmod-lib-crc-itu-t","kmod-lib-lz4","kmod-lib-lz4-decompress","kmod-lib-textsearch","kmod-mdio","kmod-media-controller","kmod-mlx4-core","kmod-mlx5-core","kmod-mlxfw","kmod-nf-dup-inet","kmod-nf-ipvs","kmod-nf-nat6","kmod-nls-cp936","kmod-nls-cp950","kmod-nvme","kmod-phy-aquantia","kmod-phy-broadcom","kmod-phy-marvell","kmod-phy-marvell-10g","kmod-phy-realtek","kmod-phylib-broadcom","kmod-pps","kmod-ptp","kmod-r8169","kmod-random-core","kmod-sched","kmod-sched-cake","kmod-sfc","kmod-sfp","kmod-sound-core","kmod-tcp-bbr","kmod-tls","kmod-tpm","kmod-usb-audio","kmod-veth","kmod-vxlan","kmod-wireguard","kmod-xfrm-interface","kmod-zram"],"missing_kmods":["kmod-usb-serial-option","kmod-usb-serial-wwan"]},{"group":"immortal-x86","device":"x86","file":"merged.config","extra_apps":[],"missing_apps":["luci-app-taskplan"],"extra_kmods":["kmod-3c59x","kmod-ac97","kmod-ath","kmod-ath11k","kmod-ath11k-pci","kmod-atl1","kmod-atl1c","kmod-atl1e","kmod-atl2","kmod-atm","kmod-b44","kmod-be2net","kmod-bnxt-en","kmod-crypto-ecdh","kmod-crypto-michael-mic","kmod-dm9000","kmod-e100","kmod-et131x","kmod-ethoc","kmod-fixed-phy","kmod-fs-msdos","kmod-fs-nfs-v4","kmod-hfcmulti","kmod-hfcpci","kmod-ice","kmod-ip6-tunnel","kmod-ipvlan","kmod-lib-crc8","kmod-lib-objagg","kmod-lib-parman","kmod-md-mod","kmod-md-raid0","kmod-md-raid1","kmod-md-raid10","kmod-md-raid456","kmod-mdio-gpio","kmod-mhi-bus","kmod-misdn","kmod-mlxsw-core","kmod-mlxsw-pci","kmod-mlxsw-spectrum","kmod-mt76","kmod-mt76-usb","kmod-mt7603","kmod-mt7615-common","kmod-mt7615-firmware","kmod-mt7615e","kmod-mt76x02-common","kmod-mt76x02-usb","kmod-mt76x2","kmod-mt76x2-common","kmod-mt76x2u","kmod-mt7915-firmware","kmod-mt7921-common","kmod-mt7921-firmware","kmod-mt7921e","kmod-mt7922-firmware","kmod-mt792x-common","kmod-natsemi","kmod-ne2k-pci","kmod-nft-bridge","kmod-nft-netdev","kmod-niu","kmod-nls-cp932","kmod-phy-bcm84881","kmod-phy-microchip","kmod-phy-smsc","kmod-pptp","kmod-qcom-qmi-helpers","kmod-qede","kmod-qlcnic","kmod-qrtr","kmod-qrtr-mhi","kmod-r8169","kmod-regmap-core","kmod-rt2800-lib","kmod-rt2800-usb","kmod-rt2x00-lib","kmod-rt2x00-usb","kmod-rtl8192c-common","kmod-rtl8192cu","kmod-rtlwifi","kmod-rtlwifi-usb","kmod-rtw88","kmod-rtw88-8821c","kmod-rtw88-8821ce","kmod-rtw88-8821cu","kmod-rtw88-8822b","kmod-rtw88-8822be","kmod-rtw88-8822bu","kmod-rtw88-8822c","kmod-rtw88-8822ce","kmod-rtw88-8822cu","kmod-rtw88-pci","kmod-rtw88-usb","kmod-rtw89","kmod-rtw89-8851b","kmod-rtw89-8851be","kmod-rtw89-8852a","kmod-rtw89-8852ae","kmod-rtw89-8852b","kmod-rtw89-8852b-common","kmod-rtw89-8852be","kmod-rtw89-8852c","kmod-rtw89-8852ce","kmod-rtw89-pci","kmod-sched-act-sample","kmod-sched-bpf","kmod-sfc-falcon","kmod-sis190","kmod-sis900","kmod-sit","kmod-skge","kmod-sky2","kmod-snd-hda-scodec-component","kmod-solos-pci","kmod-sound-hda-codec-hdmi","kmod-sound-hda-codec-realtek","kmod-sound-hda-codec-via","kmod-sound-hda-core","kmod-sound-hda-intel","kmod-sound-i8x0","kmod-sound-mpu401","kmod-sound-via82xx","kmod-ssb","kmod-swconfig","kmod-switch-rtl8306","kmod-switch-rtl8366-smi","kmod-switch-rtl8366s","kmod-switch-rtl8367","kmod-usb-dwc2","kmod-usb-dwc3","kmod-usb-ohci-pci","kmod-usb-roles","kmod-usb-serial-ch341"],"missing_kmods":["kmod-r8168"]},{"group":"immortal-x86","device":"x86","file":"lite.config","extra_apps":["luci-app-irqbalance"],"missing_apps":["luci-app-airplay2","luci-app-cifs-mount","luci-app-filebrowser","luci-app-filemanager","luci-app-frpc","luci-app-frps","luci-app-guest-wifi","luci-app-hd-idle","luci-app-homeproxy","luci-app-linkease","luci-app-lucky","luci-app-music-remote-center","luci-app-nfs","luci-app-nps","luci-app-openvpn-server","luci-app-ps3netsrv","luci-app-rclone","luci-app-samba4","luci-app-softethervpn","luci-app-sqm","luci-app-ssr-mudb-server","luci-app-transmission","luci-app-uhttpd","luci-app-unblockneteasemusic","luci-app-ustreamer","luci-app-vlmcsd","luci-app-wifischedule"],"extra_kmods":["kmod-fs-nfs-v3","kmod-fs-nfs-v4","kmod-fs-squashfs","kmod-mt76-usb","kmod-mt7615-common","kmod-mt7615e","kmod-mt76x02-common","kmod-mt76x02-usb","kmod-mt76x2-common","kmod-mt76x2u","kmod-mt7921-common","kmod-mt7921-firmware","kmod-mt7921e","kmod-mt7922-firmware","kmod-mt792x-common","kmod-pptp","kmod-rtl8192c-common","kmod-rtl8192cu","kmod-rtlwifi","kmod-rtlwifi-usb","kmod-rtw88","kmod-rtw88-8821c","kmod-rtw88-8821ce","kmod-rtw88-8821cu","kmod-rtw88-8822b","kmod-rtw88-8822be","kmod-rtw88-8822bu","kmod-rtw88-8822c","kmod-rtw88-8822ce","kmod-rtw88-8822cu","kmod-rtw88-pci","kmod-rtw88-usb","kmod-rtw89","kmod-rtw89-8851b","kmod-rtw89-8851be","kmod-rtw89-8852a","kmod-rtw89-8852ae","kmod-rtw89-8852b","kmod-rtw89-8852b-common","kmod-rtw89-8852be","kmod-rtw89-8852c","kmod-rtw89-8852ce","kmod-rtw89-pci","kmod-usb-dwc2","kmod-usb-dwc3","kmod-usb-net-cdc-eem","kmod-usb-net-cdc-subset","kmod-usb-net-hso","kmod-usb-net-kalmia","kmod-usb-net-kaweth","kmod-usb-net-pegasus","kmod-usb-net-pl","kmod-usb-net-rtl8152","kmod-usb-ohci-pci","kmod-usb-roles","kmod-usb-serial-option","kmod-usb-serial-wwan","kmod-usb-uhci"],"missing_kmods":["kmod-asn1-decoder","kmod-ata-ahci","kmod-ata-artop","kmod-ata-core","kmod-ata-piix","kmod-ata-sil24","kmod-ata-via-sata","kmod-batman-adv","kmod-bonding","kmod-br-netfilter","kmod-crypto-chacha20poly1305","kmod-crypto-kpp","kmod-crypto-lib-chacha20","kmod-crypto-lib-chacha20poly1305","kmod-crypto-lib-curve25519","kmod-crypto-lib-poly1305","kmod-crypto-md4","kmod-cryptodev","kmod-dax","kmod-dm","kmod-ebtables","kmod-ebtables-ipv4","kmod-ebtables-ipv6","kmod-fs-autofs4","kmod-fs-cifs","kmod-fs-netfs","kmod-fs-smbfs-common","kmod-ikconfig","kmod-ip6tables-extra","kmod-ipt-compat-xtables","kmod-ipt-filter","kmod-ipt-hashlimit","kmod-ipt-iface","kmod-ipt-ipmark","kmod-ipt-ipv4options","kmod-ipt-nat6","kmod-ipt-offload","kmod-ipt-physdev","kmod-ipt-proto","kmod-ipt-raw6","kmod-ipt-tee","kmod-ipt-u32","kmod-keys-encrypted","kmod-keys-trusted","kmod-lib-crc-itu-t","kmod-lib-lz4","kmod-lib-lz4-decompress","kmod-lib-textsearch","kmod-libsas","kmod-media-controller","kmod-mlx4-core","kmod-mlx5-core","kmod-mlxfw","kmod-mvsas","kmod-nf-dup-inet","kmod-nf-ipvs","kmod-nf-nat6","kmod-nls-cp936","kmod-nls-cp950","kmod-nls-ucs2-utils","kmod-nvme","kmod-ovpn-backports","kmod-phy-aquantia","kmod-phy-broadcom","kmod-phy-marvell","kmod-phy-marvell-10g","kmod-phy-realtek","kmod-phylib-broadcom","kmod-random-core","kmod-sched","kmod-sched-cake","kmod-sfc","kmod-sfp","kmod-sound-core","kmod-tcp-bbr","kmod-tls","kmod-tpm","kmod-usb-audio","kmod-usb-net-rtl8152-vendor","kmod-veth","kmod-vxlan","kmod-wireguard","kmod-xfrm-interface","kmod-zram"]}];
+const items=[
+{id:"lede-full",label:"LEDE · Rockchip",short:"full.config",rev:"533e6fc",path:"LuCI-25.12 / configs/lede/full.config",title:"还需要独立的 LEDE 全功能版吗？",
+ facts:["旧 full 的根分区为 1600 MiB，常用 R2S 为 1100 MiB。回放后多选了 66 个内核模块，以及 Samba4、Rclone、NFS、SQM 等应用。","旧文件对 PassWall 的 Rust 客户端同时写了开启和关闭。回放结果为关闭。若要沿用常用版的开启设置，请写在备注里。"],
+ choices:[["archive","只保留现有版本","保留常用 R2S 配置与现有 Docker 选项，不再新增 full。"],["features","只迁移需要的功能","在备注中写下必需的应用或驱动，作为可选功能。"],["separate","增加独立 full 版本","额外维护分区、驱动和插件组合，编译占用可能增加。"]]},
+{id:"rockchip-merged",label:"Immortal · Rockchip",short:"merged.config",rev:"e085183",path:"immortal / configs/immortal/merged.config",title:"R5C 还需要旧 merged 的扩展功能吗？",
+ facts:["旧 merged 使用 1300 MiB 根分区，现有 R5C 使用 1200 MiB。旧配置多选了 79 个内核模块，还包括 HomeProxy、Samba4、uStreamer 和文件管理。","它不再选中 Nikki、OLED 和两个 USB 串口模块。迁移单项功能可以保留现有 R5C 的选择。"],
+ choices:[["archive","沿用常用 R5C 版本","不增加 merged，保留现有 Nikki 与 OLED 配置。"],["features","补充指定插件或驱动","保留常用版本，再按备注加入需要的扩展。"],["separate","保留独立 merged 版本","单独验证扩展硬件和插件组合，不替换默认版本。"]]},
+{id:"x86-merged",label:"Immortal · x86",short:"merged.config",rev:"1e12a50",path:"immortal / configs/immortal/merged.config",title:"x86 是否要兼容更多机型？",
+ facts:["旧 merged 比常用配置多选了 135 个内核模块，包括额外网卡、声卡和无线驱动。根分区反而从 1680 MiB 减到 1600 MiB。","它少了 TaskPlan 和 kmod-r8168，可能影响使用这款网卡的设备。保留广泛驱动会增加编译和镜像占用。"],
+ choices:[["archive","只支持现有机型","沿用现有网卡和设备驱动，不迁移 merged。"],["features","按具体硬件补驱动","在备注里填写机型或网卡型号，优先按设备加入。"],["separate","保留广泛兼容版","维护独立驱动组合，重新核算分区，避免直接套用历史容量。"]]},
+{id:"x86-lite",label:"Immortal · x86",short:"lite.config",rev:"1e12a50",path:"immortal / configs/immortal/lite.config",title:"x86 的精简版需要独立配置吗？",
+ facts:["新 lite 复用包池，制镜像时排除 Docker 和指定 NAS 组件。旧 lite 使用 1200 MiB 分区，比常用种子少选 27 个 LuCI 应用和 84 个内核模块，新增 IRQBalance。写入的 TurboACC 没有生效。","保留旧版意图时将过滤错误架构的选项，分区大小以实际装包验证为准。"],
+ choices:[["archive","沿用新 lite","维持同一包池按需装包，不再维护旧 lite。"],["features","进一步精简新 lite","在备注中列出还想去掉或留下的组件。"],["separate","另做小容量版本","以 1200 MiB 为目标，单独验证驱动和必需应用。"]]}
+];
+const $=id=>document.getElementById(id), schema="owrt-review-533e6fc-e085183-1e12a50-v1";
+let answers=items.map(()=>({choice:"",note:""})),at=0;
+function valid(data){
+ if(!data||data.schema!==schema||!Array.isArray(data.items)||data.items.length!==items.length)throw Error();
+ return items.map((q,i)=>{
+  const a=data.items[i];
+  if(!a||q.id!==a.id||typeof a.note!=="string"||a.note.length>800||!(a.choice===""||q.choices.some(c=>c[0]===a.choice)))throw Error();
+  return {choice:a.choice,note:a.note}
+ });
+}
+function describe(i){const c=items[i].choices.find(x=>x[0]===answers[i].choice);return c?c[1]:"待确认"}
+function pack(){return JSON.stringify({schema,items:items.map((q,i)=>({id:q.id,source:q.path,commit:q.rev,...answers[i],selection:describe(i)}))},null,2)}
+function status(s){$("status").textContent=s}
+function save(){
+ try{localStorage.setItem(schema,pack());$("storage").textContent="已保存在此浏览器 · 不联网，不自动提交"}
+ catch{$("storage").textContent="浏览器无法保存，请在关闭前导出。"}
+}
+function el(tag,txt){const e=document.createElement(tag);e.textContent=txt;return e}
+function progress(){
+ const n=answers.filter(x=>x.choice).length;
+ document.querySelector("progress").value=n;$("count").textContent=n+" / "+items.length;
+ const nav=document.querySelector("nav");nav.replaceChildren();
+ items.forEach((q,i)=>{
+ const b=el("button","");if(answers[i].choice)b.className="done";
+ if(at===i)b.setAttribute("aria-current","step");
+ const s=el("span",q.label);s.append(el("small",q.short));
+ b.append(el("i",answers[i].choice?"✓":String(i+1)),s);b.onclick=()=>show(i);
+ nav.append(b);
+ });
+ $("summary").setAttribute("aria-current",at===items.length?"step":"false");
+ $("next").textContent=at===items.length-1?"查看汇总":answers[at]?.choice?"下一项 →":"暂跳过 →";
+ $("clear").disabled=!answers[at]?.choice;
+}
+function show(i,focus=true){
+ at=i;progress();status("");$("text").hidden=true;
+ const done=at===items.length;
+ $("step").hidden=done;$("results").hidden=!done;
+ if(done){
+ const list=$("list");list.replaceChildren();
+ items.forEach((q,j)=>{
+ const d=el("div","");d.className="answer";const b=el("button","修改");b.onclick=()=>show(j);
+ d.append(b,el("b",q.label+"  /  "+q.short),el("p",describe(j)));
+ if(answers[j].note)d.append(el("p",answers[j].note));
+ list.append(d);
+ });
+ $("resume").textContent=answers.some(a=>!a.choice)?"下一项待确认":"返回复查";
+ }else{
+ const q=items[i],a=answers[i];$("tag").textContent=q.label+"　·　"+q.rev;
+ $("heading").textContent=q.title;$("path").textContent=q.path;
+ $("evidence").replaceChildren(...q.facts.map(f=>el("p",f)));
+ const delta=changes[i],details=el("details","");
+ details.append(el("summary","查看增减清单　应用 +"+delta.extra_apps.length+" / −"+delta.missing_apps.length+"　内核模块 +"+delta.extra_kmods.length+" / −"+delta.missing_kmods.length));
+ for(const [name,title] of [["extra_apps","新增应用"],["missing_apps","减少应用"],["extra_kmods","新增内核模块"],["missing_kmods","减少内核模块"]]){
+  if(!delta[name].length)continue;
+  details.append(el("b",title),el("code",delta[name].join("　")));
+ }
+ $("evidence").append(details);
+ $("options").replaceChildren();
+ q.choices.forEach(([value,title,desc],j)=>{
+ const label=el("label","");label.className="option";
+ const radio=el("input","");radio.type="radio";radio.name="choice";radio.value=value;radio.checked=a.choice===value;
+ radio.onchange=()=>{a.choice=value;save();progress()};
+ const t=el("span","");t.append(el("b",title));if(!j)t.append(el("em","建议"));
+ t.append(el("small",desc));label.append(radio,t);$("options").append(label);
+ });
+ $("note").value=a.note;$("prev").disabled=!at;
+ }
+ if(focus)$(done?"resultTitle":"heading").focus({preventScroll:true});
+ if(focus&&innerWidth<741)document.querySelector("article").scrollIntoView({block:"start"});
+}
+$("note").oninput=e=>{answers[at].note=e.target.value;save()};
+$("prev").onclick=()=>show(at-1);$("next").onclick=()=>show(at+1);
+$("summary").onclick=()=>show(items.length);
+$("resume").onclick=()=>show(Math.max(0,answers.findIndex(a=>!a.choice)));
+$("clear").onclick=()=>{answers[at].choice="";save();show(at,false)};
+$("copy").onclick=async()=>{
+ const s="OpenWrt 迁移确认\n"+items.map((q,i)=>q.label+" / "+q.short+"　"+describe(i)+(answers[i].note?"\n备注　"+answers[i].note:"")).join("\n");
+ try{await navigator.clipboard.writeText(s);status("已复制，可直接粘贴回对话。")}
+ catch{$("text").hidden=false;$("text").value=s;$("text").select();status("请复制已选中的文字。")}
+};
+$("export").onclick=()=>{
+ const url=URL.createObjectURL(new Blob([pack()],{type:"application/json"}));
+ const link=el("a","");link.href=url;link.download="openwrt-review.json";document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1500);status("已请求下载，未确认项仍保留为空。")
+};
+$("importBtn").onclick=()=>$("file").click();
+$("file").onchange=async e=>{
+ const file=e.target.files[0];e.target.value="";if(!file)return;
+ try{
+ if(file.size>64000)throw Error();
+ const incoming=valid(JSON.parse(await file.text()));
+ if(answers.some(a=>a.choice||a.note)&&!confirm("要用所选文件替换当前页面的记录吗？"))return;
+ answers=incoming;save();show(items.length);status("已载入记录。");
+ }catch{status("文件不匹配或内容无效，已保留当前记录。")}
+};
+$("storage").textContent="本地自动保存 · 导出后可在其他设备继续";
+try{const raw=localStorage.getItem(schema);if(raw){answers=valid(JSON.parse(raw));const first=answers.findIndex(a=>!a.choice);at=first<0?items.length:first}}
+catch{$("storage").textContent="无法读取本地记录，请使用导入和导出。"}
+show(at,false)
+</script>
+</html>

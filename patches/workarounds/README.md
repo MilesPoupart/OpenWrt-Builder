@@ -1,6 +1,8 @@
 # 临时编译修复
 
-ImmortalWrt 的 adguard_go.py 只适配已核对的 AdGuardHome 1.0.3-r1 配方与 Go 1.27，在上游改用正确的主机依赖后跳过。LEDE 单独调用 fix-python-package-compat.py。两套源码共用 tuic-client.py。它接收 OpenWrt 源码根目录，在准备好社区包后检查。只移除指定 SHA-256 的旧补丁，要求 TUIC 2.1.0 的 PKG_HASH 同时匹配。上游删除补丁后自动跳过。若有同名新补丁，先人工核对，不要更新摘要来强制删除它。退场时同步删除 tools/build.py 中的调用点。
+feeds.py 在索引前处理临时依赖。ImmortalWrt 缺少版本化目录且 golang 确认为 1.27 时，将 AdGuardHome、cloudflared、tailscale、telegraf 的 golang1.27/host 改为 golang/host。LEDE 缺少 luci-app-xupnpd 时，只去掉 luci-app-msd_lite 配方的该声明，保留 msd_lite 和 rtp2httpd。只修改摘要匹配的旧声明。声明消失或提供者恢复时跳过，旧声明仍在但摘要变化则中止复核。上游修复后移除对应条目并运行 verify。
+
+LEDE 单独调用 fix-python-package-compat.py。两套源码共用 tuic-client.py。它接收 OpenWrt 源码根目录，在准备好社区包后检查。只移除指定 SHA-256 的旧补丁，要求 TUIC 2.1.0 的 PKG_HASH 同时匹配。上游删除补丁后自动跳过。若有同名新补丁，先人工核对，不要更新摘要来强制删除它。退场时同步删除 tools/build.py 中的调用点。
 
 optional 下的补丁默认关闭。它们修改的是 packages feed 的构建配方，不要放入上游包的 patches 子目录，也不要自动遍历本目录。仅在独立构建树的 customfeeds/packages 下对单个文件先运行 git apply --check，再按需要应用并重新生成元数据。
 

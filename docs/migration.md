@@ -114,7 +114,7 @@ retire = "all-supported-locks-pass-without-patch"
 |分组|处置与依据|
 |---|---|
 |直接去重|三线 Dockerfile、feeds_settings.sh、.zshrc、preset-clash-core.sh、preset-terminal-tools.sh、两个 data/openclash 脚本内容一致。Immortal 两线 nginx.config、init-settings.sh 相同。LEDE 首启另有关闭服务操作。bg1.jpg 两个 RockChip 一致，x86 不同|
-|优先归档候选|LEDE 的 create-acl.sh 和 remove-upx.sh 最后变动 2024-03-27，主链未找到调用。merge_config.py 引用缺失的 empty.config；full_old.config 不在主入口候选中。x86 bg2.jpg 未见主链引用。19.07 两套模板未见按名复制，x86 自 2021-11-09 未改。归档前确认个人手工调用和外部 raw 链接|
+|优先归档候选|LEDE 的 create-acl.sh 和 remove-upx.sh 最后变动 2024-03-27，主链未找到调用。merge_config.py 引用缺失的 empty.config；full_old.config 不在主入口候选中。x86 bg2.jpg 未见主链引用。19.07 两套模板未见按名复制，x86 自 2021-11-09 未改。按 Actions 唯一入口完成[归档复核](file-mapping.md)，原仓保留|
 |整组退出|旧的 immortalwrt_rockchip*、x86_64_openwrt*、x86-x64-openwrt-docker、openwrt-rockchip* 工作流与各自 diy-part、旧 defconfig、system-Information、旧 preset 等按引用一起迁移或归档。先停触发，再移出 .github/workflows。x86 build-compose_self_locally.yml 提供本地取源思路，吸收到新入口，不直接删除|
 |跨分支副本|RockChip immortal 下 configs/lede 与 LuCI-25.12 不能按名字直接覆盖，full_old 的摘要就不同。x86 immortal 下 configs/lean 和旧 LuCI-24.10（最后提交 2025-10-22）先冻结。两个旧 main 不纳入日常矩阵。merged、lite、full 仍有输入入口，先导出与标准版的配置差异，wwan.config 单列可选功能|
 |容易误删|R2S 仍复制 distfeeds-18.06-local/remote、packages-server 模板和 1035ac73cc4e59e3 公钥。模板内实际写 24.10-SNAPSHOT 与本机路径，应核对 ABI 和签名后换源。if "$KMODS_IN_FIRMWARE" = 'true' 实际把变量当命令执行，改为明确比较。Immortal APK 主链仅替换旧 opkg 模板字符，可在拆开旧入口后去掉该步骤|

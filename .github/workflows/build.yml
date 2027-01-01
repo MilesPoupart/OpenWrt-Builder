@@ -17,9 +17,9 @@ on:
         options: [published, variants, lite, common, docker]
         default: published
       stage:
-        description: Select stage
+        description: "verify 只检查配置，pool 编译包池，image 只出镜像，all 完整构建"
         type: choice
-        options: [plan, pool, image, all]
+        options: [plan, verify, pool, image, all]
         default: plan
       mode:
         description: Select mode
@@ -62,6 +62,17 @@ jobs:
           python3 tools/build.py plan --scope "$SCOPE" --preset "$PRESET" --custom "$PAIRS" "${flags[@]}" > plan.json
           cat plan.json
           echo "matrix=$(jq -c . plan.json)" >> "$GITHUB_OUTPUT"
+      - name: Save plan and offline migration review
+        if: inputs.stage == 'plan'
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            plan.json
+            docs/review.html
+            docs/legacy-files.csv
+          if-no-files-found: error
+          retention-days: 7
   build:
     needs: plan
     if: inputs.stage != 'plan' && github.ref == 'refs/heads/main'
@@ -85,9 +96,11 @@ jobs:
           if [[ $SPLIT == true ]]; then flags+=(--split); fi
           python3 tools/build.py "$STAGE" --group "$GROUP" --scope "$SCOPE" --custom "$PAIRS" --preset "$PRESET" --mode "$MODE" "${flags[@]}"
       - uses: actions/upload-artifact@v4
-        if: inputs.stage != 'pool'
+        if: >-
+          steps.build.outputs.images != '' && !cancelled() &&
+          (inputs.stage == 'verify' || (success() && inputs.stage != 'pool'))
         with:
-          name: ${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ inputs.stage }}-${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.build.outputs.images }}
           if-no-files-found: error
           compression-level: 0
