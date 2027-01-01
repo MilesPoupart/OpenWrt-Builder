@@ -116,6 +116,10 @@ class Release(unittest.TestCase):
             def prepare(group,tree):
                 tree.mkdir()
                 (tree.parent/"inputs.jsonl").write_text("")
+                if os.name=="nt":
+                    # This test exercises make resume. Windows lacks symlink privileges.
+                    (tree/"dl").mkdir()
+                    (tree/"dl"/"cached").touch()
             prep.side_effect=prepare
             with self.assertRaisesRegex(RuntimeError,"world"):
                 build.execute(g,args,Path(tmp).resolve())
