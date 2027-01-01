@@ -38,15 +38,29 @@ select,#search,.memo{font:inherit;color:#183435;background:#fff;border:1px solid
 .signals{margin-top:5px;font-size:12px;color:#536669}.signals strong{color:#096d5a}
 #apps .edited{background:#f4fbf7}#total{flex:1}#filters .row{gap:4px}
 @media(max-width:830px){.app{grid-template-columns:1fr 1fr;gap:10px}.app>div:first-child{grid-column:1/-1}#catalog{padding:12px}.controls{display:grid;grid-template-columns:1fr 1fr}#search{width:100%;grid-column:1/-1}.controls select{width:100%}#filters{position:static}#filters .link{font-size:12px}.tiers{gap:2px;font-size:11px}.app select,.memo{font-size:13px}#total{flex-basis:100%}}
+#comparison{margin-top:14px;padding:14px;border:1px solid #d3e4df;border-radius:10px;font-size:14px;overflow-wrap:anywhere}
+#direction{display:block;color:#0b6856;margin-bottom:7px}#comparison code{display:block;margin:1px 0 6px}
+#comparison table{width:100%;border-collapse:collapse;font-size:13px;text-align:center;margin:10px 0}
+#comparison th,#comparison td{padding:6px 3px;border-bottom:1px solid #e4ecea}
+#comparison th{background:#eef5f3}#comparison th:first-child{text-align:left}
+#example{margin-bottom:6px}#comparison small{display:block}
 </style>
 <header><div><b>OpenWrt Builder</b><small>GitHub Actions　/　迁移复核</small><button id="importBtn">导入记录</button><input hidden type="file" accept=".json,application/json" id="file"></div></header>
 <main>
-<div class="intro"><h1>固件与插件复核</h1><p>保留 lite 和 full 两档，Docker 独立选择。先看四项旧配置取舍，或直接检查插件。选择不会触发编译。</p><button id="openApps" class="primary">查看 92 项插件 ↓</button></div>
+<div class="intro"><h1>固件与插件复核</h1><p>保留 lite 和 full 两档，Docker 独立选择。四项取舍都在比较旧仓可选配置与新仓基础配置。P2 的两项分别对照同一份基础配置。选择不会触发编译。</p><button id="openApps" class="primary">查看 92 项插件 ↓</button></div>
 <div class="grid">
 <aside class="panel"><div class="row"><b>旧配置进度</b><span id="count"></span></div><progress aria-label="已确认" max="4" value="0"></progress><nav aria-label="旧版本"></nav><button id="summary">查看汇总与导出</button></aside>
 <article class="panel">
 <section id="step">
-<div class="tag" id="tag"></div><h2 id="heading" tabindex="-1"></h2><code id="path"></code>
+<div class="tag" id="tag"></div><h2 id="heading" tabindex="-1"></h2><section id="comparison" aria-label="历史配置比较">
+<b id="direction"></b>
+<div>基准 A · 新仓基础配置 <code id="base"></code></div>
+<div>对照 B · 旧仓可选配置 <code id="path"></code></div>
+<table><thead><tr><th>选中的包</th><th>只在旧配置 B</th><th>只在基准 A</th></tr></thead>
+<tbody id="numbers"></tbody></table>
+<div id="example"></div>
+<small>两份配置在同一设备和锁定源码下各解析两遍，只数选为 y 的包，共同项省略。未额外加入 Docker，也未执行新版 lite / full 装包筛选。</small>
+</section>
 <div id="evidence" class="evidence"></div><fieldset><legend>迁移方式</legend><div id="options" style="display:grid;gap:8px"></div></fieldset>
 <label id="noteLabel" for="note">备注 <small>可选，填写想保留的插件、硬件或例外</small></label><textarea id="note" rows="2" maxlength="800" placeholder="例如，只需保留 Samba4 和 Rclone"></textarea>
 <div class="row"><button id="prev">上一步</button><button id="clear" class="link">撤销本项选择</button><button class="primary" id="next"></button></div>
@@ -70,7 +84,7 @@ select,#search,.memo{font:inherit;color:#183435;background:#fff;border:1px solid
 </div>
 <div id="apps"></div>
 </section>
-<footer><span id="storage"></span><span id="status" role="status"></span><div>上方增减数来自旧配置与原常用种子的回放，不含额外 Docker。下方插件表为新方案。RK 代表 Rockchip，含 R2S 和 R5C。</div></footer>
+<footer><span id="storage"></span><span id="status" role="status"></span><div>历史差异看上方 A / B 表，新固件分档看插件清单。RK 代表 Rockchip，含 R2S 和 R5C。</div></footer>
 </main>
 <script>
 const changes=[{"group":"lede-rockchip","device":"r2s","file":"full.config","extra_apps":["luci-app-cifs-mount","luci-app-frpc","luci-app-frps","luci-app-hd-idle","luci-app-lucky","luci-app-n2n","luci-app-nfs","luci-app-oled","luci-app-openvpn-server","luci-app-ps3netsrv","luci-app-rclone","luci-app-samba4","luci-app-softethervpn","luci-app-sqm","luci-app-ustreamer","luci-app-uugamebooster"],"missing_apps":["luci-app-vsftpd"],"extra_kmods":["kmod-ath","kmod-ath11k","kmod-ath11k-pci","kmod-bonding","kmod-br-netfilter","kmod-crypto-chacha20poly1305","kmod-crypto-michael-mic","kmod-dax","kmod-dm","kmod-dummy","kmod-fs-cifs","kmod-fs-msdos","kmod-fs-netfs","kmod-fs-ntfs","kmod-fs-smbfs-common","kmod-i2c-algo-bit","kmod-ikconfig","kmod-ipt-conntrack-extra","kmod-ipt-ipopt","kmod-ipt-iprange","kmod-ipt-offload","kmod-ipt-physdev","kmod-ipt-socket","kmod-keys-encrypted","kmod-keys-trusted","kmod-md-mod","kmod-md-raid0","kmod-md-raid1","kmod-md-raid10","kmod-md-raid456","kmod-media-controller","kmod-mhi-bus","kmod-mt7915-firmware","kmod-mt7921u","kmod-mt7925-common","kmod-mt7925-firmware","kmod-mt7925e","kmod-mt7925u","kmod-mt792x-usb","kmod-nf-ipvs","kmod-nft-bridge","kmod-nft-netdev","kmod-nls-cp932","kmod-nls-cp936","kmod-nls-cp950","kmod-nls-ucs2-utils","kmod-ovpn","kmod-phy-realtek","kmod-qcom-qmi-helpers","kmod-qmi_wwan_f","kmod-qmi_wwan_q","kmod-qrtr","kmod-qrtr-mhi","kmod-random-core","kmod-rt2800-lib","kmod-rt2800-usb","kmod-rt2x00-lib","kmod-rt2x00-usb","kmod-sched-cake","kmod-sched-connmark","kmod-shortcut-fe","kmod-shortcut-fe-cm","kmod-sound-core","kmod-tpm","kmod-usb-audio","kmod-video-core"],"missing_kmods":["kmod-rfkill"]},{"group":"immortal-rockchip","device":"r5c","file":"merged.config","extra_apps":["luci-app-filemanager","luci-app-homeproxy","luci-app-samba4","luci-app-uhttpd","luci-app-ustreamer","luci-app-vlmcsd"],"missing_apps":["luci-app-nikki","luci-app-oled"],"extra_kmods":["kmod-ata-ahci","kmod-ata-artop","kmod-ata-core","kmod-ata-piix","kmod-ata-sil24","kmod-ata-via-sata","kmod-batman-adv","kmod-bonding","kmod-br-netfilter","kmod-crypto-chacha20poly1305","kmod-crypto-kpp","kmod-crypto-lib-chacha20","kmod-crypto-lib-chacha20poly1305","kmod-crypto-lib-curve25519","kmod-crypto-lib-poly1305","kmod-crypto-md4","kmod-cryptodev","kmod-dax","kmod-dm","kmod-ebtables","kmod-ebtables-ipv4","kmod-ebtables-ipv6","kmod-fs-autofs4","kmod-ikconfig","kmod-ip6tables-extra","kmod-ipt-compat-xtables","kmod-ipt-filter","kmod-ipt-hashlimit","kmod-ipt-iface","kmod-ipt-ipmark","kmod-ipt-ipv4options","kmod-ipt-nat6","kmod-ipt-offload","kmod-ipt-physdev","kmod-ipt-proto","kmod-ipt-raw6","kmod-ipt-tee","kmod-ipt-u32","kmod-keys-encrypted","kmod-keys-trusted","kmod-lib-crc-itu-t","kmod-lib-lz4","kmod-lib-lz4-decompress","kmod-lib-textsearch","kmod-mdio","kmod-media-controller","kmod-mlx4-core","kmod-mlx5-core","kmod-mlxfw","kmod-nf-dup-inet","kmod-nf-ipvs","kmod-nf-nat6","kmod-nls-cp936","kmod-nls-cp950","kmod-nvme","kmod-phy-aquantia","kmod-phy-broadcom","kmod-phy-marvell","kmod-phy-marvell-10g","kmod-phy-realtek","kmod-phylib-broadcom","kmod-pps","kmod-ptp","kmod-r8169","kmod-random-core","kmod-sched","kmod-sched-cake","kmod-sfc","kmod-sfp","kmod-sound-core","kmod-tcp-bbr","kmod-tls","kmod-tpm","kmod-usb-audio","kmod-veth","kmod-vxlan","kmod-wireguard","kmod-xfrm-interface","kmod-zram"],"missing_kmods":["kmod-usb-serial-option","kmod-usb-serial-wwan"]},{"group":"immortal-x86","device":"x86","file":"merged.config","extra_apps":[],"missing_apps":["luci-app-taskplan"],"extra_kmods":["kmod-3c59x","kmod-ac97","kmod-ath","kmod-ath11k","kmod-ath11k-pci","kmod-atl1","kmod-atl1c","kmod-atl1e","kmod-atl2","kmod-atm","kmod-b44","kmod-be2net","kmod-bnxt-en","kmod-crypto-ecdh","kmod-crypto-michael-mic","kmod-dm9000","kmod-e100","kmod-et131x","kmod-ethoc","kmod-fixed-phy","kmod-fs-msdos","kmod-fs-nfs-v4","kmod-hfcmulti","kmod-hfcpci","kmod-ice","kmod-ip6-tunnel","kmod-ipvlan","kmod-lib-crc8","kmod-lib-objagg","kmod-lib-parman","kmod-md-mod","kmod-md-raid0","kmod-md-raid1","kmod-md-raid10","kmod-md-raid456","kmod-mdio-gpio","kmod-mhi-bus","kmod-misdn","kmod-mlxsw-core","kmod-mlxsw-pci","kmod-mlxsw-spectrum","kmod-mt76","kmod-mt76-usb","kmod-mt7603","kmod-mt7615-common","kmod-mt7615-firmware","kmod-mt7615e","kmod-mt76x02-common","kmod-mt76x02-usb","kmod-mt76x2","kmod-mt76x2-common","kmod-mt76x2u","kmod-mt7915-firmware","kmod-mt7921-common","kmod-mt7921-firmware","kmod-mt7921e","kmod-mt7922-firmware","kmod-mt792x-common","kmod-natsemi","kmod-ne2k-pci","kmod-nft-bridge","kmod-nft-netdev","kmod-niu","kmod-nls-cp932","kmod-phy-bcm84881","kmod-phy-microchip","kmod-phy-smsc","kmod-pptp","kmod-qcom-qmi-helpers","kmod-qede","kmod-qlcnic","kmod-qrtr","kmod-qrtr-mhi","kmod-r8169","kmod-regmap-core","kmod-rt2800-lib","kmod-rt2800-usb","kmod-rt2x00-lib","kmod-rt2x00-usb","kmod-rtl8192c-common","kmod-rtl8192cu","kmod-rtlwifi","kmod-rtlwifi-usb","kmod-rtw88","kmod-rtw88-8821c","kmod-rtw88-8821ce","kmod-rtw88-8821cu","kmod-rtw88-8822b","kmod-rtw88-8822be","kmod-rtw88-8822bu","kmod-rtw88-8822c","kmod-rtw88-8822ce","kmod-rtw88-8822cu","kmod-rtw88-pci","kmod-rtw88-usb","kmod-rtw89","kmod-rtw89-8851b","kmod-rtw89-8851be","kmod-rtw89-8852a","kmod-rtw89-8852ae","kmod-rtw89-8852b","kmod-rtw89-8852b-common","kmod-rtw89-8852be","kmod-rtw89-8852c","kmod-rtw89-8852ce","kmod-rtw89-pci","kmod-sched-act-sample","kmod-sched-bpf","kmod-sfc-falcon","kmod-sis190","kmod-sis900","kmod-sit","kmod-skge","kmod-sky2","kmod-snd-hda-scodec-component","kmod-solos-pci","kmod-sound-hda-codec-hdmi","kmod-sound-hda-codec-realtek","kmod-sound-hda-codec-via","kmod-sound-hda-core","kmod-sound-hda-intel","kmod-sound-i8x0","kmod-sound-mpu401","kmod-sound-via82xx","kmod-ssb","kmod-swconfig","kmod-switch-rtl8306","kmod-switch-rtl8366-smi","kmod-switch-rtl8366s","kmod-switch-rtl8367","kmod-usb-dwc2","kmod-usb-dwc3","kmod-usb-ohci-pci","kmod-usb-roles","kmod-usb-serial-ch341"],"missing_kmods":["kmod-r8168"]},{"group":"immortal-x86","device":"x86","file":"lite.config","extra_apps":["luci-app-irqbalance"],"missing_apps":["luci-app-airplay2","luci-app-cifs-mount","luci-app-filebrowser","luci-app-filemanager","luci-app-frpc","luci-app-frps","luci-app-guest-wifi","luci-app-hd-idle","luci-app-homeproxy","luci-app-linkease","luci-app-lucky","luci-app-music-remote-center","luci-app-nfs","luci-app-nps","luci-app-openvpn-server","luci-app-ps3netsrv","luci-app-rclone","luci-app-samba4","luci-app-softethervpn","luci-app-sqm","luci-app-ssr-mudb-server","luci-app-transmission","luci-app-uhttpd","luci-app-unblockneteasemusic","luci-app-ustreamer","luci-app-vlmcsd","luci-app-wifischedule"],"extra_kmods":["kmod-fs-nfs-v3","kmod-fs-nfs-v4","kmod-fs-squashfs","kmod-mt76-usb","kmod-mt7615-common","kmod-mt7615e","kmod-mt76x02-common","kmod-mt76x02-usb","kmod-mt76x2-common","kmod-mt76x2u","kmod-mt7921-common","kmod-mt7921-firmware","kmod-mt7921e","kmod-mt7922-firmware","kmod-mt792x-common","kmod-pptp","kmod-rtl8192c-common","kmod-rtl8192cu","kmod-rtlwifi","kmod-rtlwifi-usb","kmod-rtw88","kmod-rtw88-8821c","kmod-rtw88-8821ce","kmod-rtw88-8821cu","kmod-rtw88-8822b","kmod-rtw88-8822be","kmod-rtw88-8822bu","kmod-rtw88-8822c","kmod-rtw88-8822ce","kmod-rtw88-8822cu","kmod-rtw88-pci","kmod-rtw88-usb","kmod-rtw89","kmod-rtw89-8851b","kmod-rtw89-8851be","kmod-rtw89-8852a","kmod-rtw89-8852ae","kmod-rtw89-8852b","kmod-rtw89-8852b-common","kmod-rtw89-8852be","kmod-rtw89-8852c","kmod-rtw89-8852ce","kmod-rtw89-pci","kmod-usb-dwc2","kmod-usb-dwc3","kmod-usb-net-cdc-eem","kmod-usb-net-cdc-subset","kmod-usb-net-hso","kmod-usb-net-kalmia","kmod-usb-net-kaweth","kmod-usb-net-pegasus","kmod-usb-net-pl","kmod-usb-net-rtl8152","kmod-usb-ohci-pci","kmod-usb-roles","kmod-usb-serial-option","kmod-usb-serial-wwan","kmod-usb-uhci"],"missing_kmods":["kmod-asn1-decoder","kmod-ata-ahci","kmod-ata-artop","kmod-ata-core","kmod-ata-piix","kmod-ata-sil24","kmod-ata-via-sata","kmod-batman-adv","kmod-bonding","kmod-br-netfilter","kmod-crypto-chacha20poly1305","kmod-crypto-kpp","kmod-crypto-lib-chacha20","kmod-crypto-lib-chacha20poly1305","kmod-crypto-lib-curve25519","kmod-crypto-lib-poly1305","kmod-crypto-md4","kmod-cryptodev","kmod-dax","kmod-dm","kmod-ebtables","kmod-ebtables-ipv4","kmod-ebtables-ipv6","kmod-fs-autofs4","kmod-fs-cifs","kmod-fs-netfs","kmod-fs-smbfs-common","kmod-ikconfig","kmod-ip6tables-extra","kmod-ipt-compat-xtables","kmod-ipt-filter","kmod-ipt-hashlimit","kmod-ipt-iface","kmod-ipt-ipmark","kmod-ipt-ipv4options","kmod-ipt-nat6","kmod-ipt-offload","kmod-ipt-physdev","kmod-ipt-proto","kmod-ipt-raw6","kmod-ipt-tee","kmod-ipt-u32","kmod-keys-encrypted","kmod-keys-trusted","kmod-lib-crc-itu-t","kmod-lib-lz4","kmod-lib-lz4-decompress","kmod-lib-textsearch","kmod-libsas","kmod-media-controller","kmod-mlx4-core","kmod-mlx5-core","kmod-mlxfw","kmod-mvsas","kmod-nf-dup-inet","kmod-nf-ipvs","kmod-nf-nat6","kmod-nls-cp936","kmod-nls-cp950","kmod-nls-ucs2-utils","kmod-nvme","kmod-ovpn-backports","kmod-phy-aquantia","kmod-phy-broadcom","kmod-phy-marvell","kmod-phy-marvell-10g","kmod-phy-realtek","kmod-phylib-broadcom","kmod-random-core","kmod-sched","kmod-sched-cake","kmod-sfc","kmod-sfp","kmod-sound-core","kmod-tcp-bbr","kmod-tls","kmod-tpm","kmod-usb-audio","kmod-usb-net-rtl8152-vendor","kmod-veth","kmod-vxlan","kmod-wireguard","kmod-xfrm-interface","kmod-zram"]}];
@@ -81,11 +95,11 @@ const items=[
 {id:"rockchip-merged",label:"Immortal · Rockchip",short:"merged.config",rev:"e085183",path:"immortal / configs/immortal/merged.config",title:"R5C 还需要旧 merged 的扩展功能吗？",
  facts:["旧 merged 使用 1300 MiB 根分区，现有 R5C 使用 1200 MiB。旧配置多选了 79 个内核模块，还包括 HomeProxy、Samba4、uStreamer 和文件管理。","它不再选中 Nikki、OLED 和两个 USB 串口模块。迁移单项功能可以保留现有 R5C 的选择。"],
  choices:[["archive","保留两档，归档旧 merged","OLED 留在两档，Nikki 仅放 full。Docker 单独决定。"],["features","补充指定插件或驱动","保留常用版本，再按备注加入需要的扩展。"],["separate","将 merged 整合进 full","在 full 中验证扩展硬件和插件组合。"]]},
-{id:"x86-merged",label:"Immortal · x86",short:"merged.config",rev:"1e12a50",path:"immortal / configs/immortal/merged.config",title:"x86 是否要兼容更多机型？",
+{id:"x86-merged",label:"Immortal · x86",short:"merged.config",rev:"1e12a50",path:"immortal / configs/immortal/merged.config",title:"P2 要从旧 merged 补回哪些驱动？",
  facts:["旧 merged 比常用配置多选了 135 个内核模块，包括额外网卡、声卡和无线驱动。根分区反而从 1680 MiB 减到 1600 MiB。","它少了 TaskPlan 和 kmod-r8168，可能影响使用这款网卡的设备。保留广泛驱动会增加编译和镜像占用。"],
  choices:[["archive","沿用 P2 驱动，归档旧 merged","旧方案未增加 LuCI 应用。需要支持其他网卡时按型号增补。"],["features","按具体硬件补驱动","在备注里填写机型或网卡型号，优先按设备加入。"],["separate","为 full 补齐兼容驱动","调整驱动组合，重新核算分区，避免直接套用历史容量。"]]},
-{id:"x86-lite",label:"Immortal · x86",short:"lite.config",rev:"1e12a50",path:"immortal / configs/immortal/lite.config",title:"P2 的 lite 是否还要精简？",
- facts:["新 lite 复用包池，制镜像时精简扩展组件。Docker 两档都可单独选。旧 lite 使用 1200 MiB 分区，比常用种子少选 27 个 LuCI 应用和 84 个内核模块，新增 IRQBalance。写入的 TurboACC 没有生效。","保留旧版意图时将过滤错误架构的选项，分区大小以实际装包验证为准。"],
+{id:"x86-lite",label:"Immortal · x86",short:"lite.config",rev:"1e12a50",path:"immortal / configs/immortal/lite.config",title:"P2 要沿用旧 lite 的精简方式吗？",
+ facts:["新 lite 复用包池，制镜像时精简扩展组件。Docker 两档都可单独选。旧 lite 使用 1200 MiB 分区，基准的根分区为 1680 MiB。写入的 TurboACC 没有生效。","保留旧版意图时将过滤错误架构的选项，分区大小以实际装包验证为准。"],
  choices:[["archive","保留新 lite，P2 默认用 full","新 lite 同样不含 CIFS 挂载。要让 lite 接替当前 P2，请先选回所需服务。"],["features","进一步精简新 lite","在备注中列出还想去掉或留下的组件。"],["separate","缩小 lite 分区","以 1200 MiB 为目标，单独验证驱动和必需应用。"]]}
 ];
 const $=id=>document.getElementById(id), schema="owrt-review-533e6fc-e085183-1e12a50-v1";
@@ -98,6 +112,12 @@ let edits={},dockerChoice="";
 const rows=Object.entries(catalogue).sort(([a],[b])=>a.localeCompare(b));
 const devices=["R2S","R5C","P2"];
 const reasons=[];
+const comparisons=[
+ ["R2S","lede-rockchip","OpenWrt_RockChip","以 vsftpd 为例，基准选中了它，旧 full 没选。旧 full 另外选了 Samba4 等 16 个应用。"],
+ ["R5C","immortal-rockchip","OpenWrt_RockChip","旧 merged 多选了 HomeProxy 等 6 个应用，但基准里的 Nikki 和 OLED 都没选。"],
+ ["P2","immortal-x86","OpenWRT_x86_x64","旧 merged 没有独有的 LuCI 应用。基准比它多选了 TaskPlan 和 kmod-r8168。"],
+ ["P2","immortal-x86","OpenWRT_x86_x64","旧 lite 只多选了 IRQBalance，基准里的 CIFS 挂载等 27 个应用它没选。这里的 27 项不能用来推断新版 lite 删了什么。"]
+];
 const positive=s=>/进程|永久邻居|已挂载|PID|运行 1/.test(s);
 
 const addOption=(id,title,value)=>$(id).add(new Option(title,value));
@@ -157,7 +177,7 @@ function renderApps(){
   info.append(el("b",k),tag,el("div",desc));
   if(filter.startsWith("old")){
    const old=changes[filter[3]].extra_apps.includes("luci-app-"+k);
-   info.append(el("small",old?"旧配置多选此项":"旧配置少选此项"));
+   info.append(el("small",old?"仅旧配置 B 选中，基准 A 未选":"仅基准 A 选中，旧配置 B 未选"));
   }
   if(usage){
    const line=el("div","");line.className="signals";
@@ -225,7 +245,7 @@ function progress(){
  items.forEach((q,i)=>{
  const b=el("button","");if(answers[i].choice)b.className="done";
  if(at===i)b.setAttribute("aria-current","step");
- const s=el("span",q.label);s.append(el("small",q.short));
+ const s=el("span",comparisons[i][0]+" · "+q.label.split(" · ")[0]);s.append(el("small",q.short));
  b.append(el("i",answers[i].choice?"✓":String(i+1)),s);b.onclick=()=>show(i);
  nav.append(b);
  });
@@ -250,16 +270,27 @@ function show(i,focus=true){
  $("resume").textContent=answers.some(a=>!a.choice)?"下一项待确认":"返回复查";
  }else{
  const q=items[i],a=answers[i];$("tag").textContent=q.label+"　·　"+q.rev;
- $("heading").textContent=q.title;$("path").textContent=q.path;
+ $("heading").textContent=q.title;
+ const [device,base,repo,example]=comparisons[i];
+ $("direction").textContent=device+" · 以新仓基础配置为准，看旧 "+q.short+" 多选和少选了什么";
+ $("base").textContent="OpenWrt-Builder / config/"+base+".config";
+ $("path").textContent=repo+" / "+q.path+" @ "+q.rev;
+ $("example").textContent=example;
+ $("numbers").replaceChildren();
+ for(const [type,key] of [["LuCI 应用","apps"],["内核模块","kmods"]]){
+  const row=el("tr","");
+  row.append(el("th",type),el("td","旧版多选 "+changes[i]["extra_"+key].length+" 项"),el("td","旧版少选 "+changes[i]["missing_"+key].length+" 项"));
+  $("numbers").append(row);
+ }
  $("evidence").replaceChildren(...q.facts.map(f=>el("p",f)));
  if(usage&&reasons[i]){const reason=el("p",reasons[i]);reason.style.cssText="color:#095e50;font-weight:600";$("evidence").prepend(reason)}
  const delta=changes[i],details=el("details","");
- details.append(el("summary","查看增减清单　应用 +"+delta.extra_apps.length+" / −"+delta.missing_apps.length+"　内核模块 +"+delta.extra_kmods.length+" / −"+delta.missing_kmods.length));
- for(const [name,title] of [["extra_apps","新增应用"],["missing_apps","减少应用"],["extra_kmods","新增内核模块"],["missing_kmods","减少内核模块"]]){
+ details.append(el("summary","展开查看两边各自独有的应用与内核模块"));
+ for(const [name,title] of [["extra_apps","仅旧配置 B 选中的应用"],["missing_apps","仅基准 A 选中的应用"],["extra_kmods","仅旧配置 B 选中的内核模块"],["missing_kmods","仅基准 A 选中的内核模块"]]){
   if(!delta[name].length)continue;
   details.append(el("b",title),el("code",delta[name].join("　")));
  }
- const view=el("button","复核这组增减插件 ↓");view.className="link";view.onclick=()=>jump("old"+i);
+ const view=el("button","查看这些应用在新方案中的档位 ↓");view.className="link";view.onclick=()=>jump("old"+i);
  $("evidence").append(details,view);
  $("options").replaceChildren();
  q.choices.forEach(([value,title,desc],j)=>{
