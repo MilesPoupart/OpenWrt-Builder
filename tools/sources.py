@@ -61,6 +61,13 @@ def fetch(key):
     current = Path(os.environ["RUN_CACHE"]) / name
     with cache.with_suffix(".mutex").open("a") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX)
+        if not current.exists() and os.environ.get("OWRT_RELAY"):
+            snapshot=json.loads(Path(os.environ["OWRT_RELAY"]).read_text())
+            sha=snapshot.get(name,"")
+            if not re.fullmatch("[0-9a-f]{40}",sha):
+                raise ValueError("Missing hosted source: "+key)
+            subprocess.run(["git","-C",cache,"cat-file","-e",sha+"^{commit}"],check=True)
+            current.write_text(sha)
         if not current.exists():
             if not cache.exists():
                 subprocess.run(["git", "init", "--bare", "-q", cache], check=True)

@@ -22,15 +22,20 @@ on:
         options: [auto, enabled, disabled, both]
         default: auto
       stage:
-        description: "verify 只检查配置，pool 编译包池，image 只出镜像，all 完整构建"
+        description: "relay-test 测传输，verify 验配置，pool 编译包池，image 只出镜像，all 完整构建"
         type: choice
-        options: [plan, verify, pool, image, all]
+        options: [plan, relay-test, verify, pool, image, all]
         default: plan
       mode:
         description: Select mode
         type: choice
         options: [incremental, clean]
         default: incremental
+      fetch_mode:
+        description: "pool / all 下载方式。hosted 由 GitHub 托管机预下载差额，local 由编译机直连"
+        type: choice
+        options: [hosted, local]
+        default: hosted
       publish:
         description: "all / image 成功后更新当日 Release，取消勾选仅保存 Actions 产物"
         type: boolean
@@ -44,6 +49,7 @@ permissions:
   contents: read
 
 env:
+  FETCH_MODE: ${{ inputs.fetch_mode }}
   SCOPE: ${{ inputs.scope }}
   DOCKER_MODE: ${{ inputs.docker }}
   PRESET: ${{ inputs.preset }}
@@ -74,7 +80,7 @@ jobs:
           echo "matrix=$(jq -c . plan.json)" >> "$GITHUB_OUTPUT"
       - name: Save build plan
         if: inputs.stage == 'plan'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: plan-${{ github.run_id }}-${{ github.run_attempt }}
           path: plan.json
@@ -93,9 +99,89 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/upstream.py
-  build:
+  inventory:
     needs: plan
-    if: inputs.stage != 'plan' && github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' && (inputs.stage == 'relay-test' ||
+      (inputs.fetch_mode == 'hosted' && (inputs.stage == 'pool' || inputs.stage == 'all')))
+    runs-on: [self-hosted, Linux, X64, '12900F']
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 tools/relay.py inventory
+      - uses: actions/upload-artifact@v7
+        with:
+          name: inventory-${{ github.run_id }}
+          path: ${{ runner.temp }}/inventory.json
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 1
+
+  prefetch:
+    needs: inventory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: inventory-${{ github.run_id }}
+          path: ${{ runner.temp }}
+      - name: Prepare OpenWrt host tools
+        if: inputs.stage != 'relay-test'
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y build-essential clang flex bison g++ gawk gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev python3-setuptools python3-pyelftools python3-dev python3-venv rsync swig unzip zlib1g-dev file wget zstd libelf-dev rdate
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/hosted/**/mirrors
+          key: git-v1-${{ inputs.stage == 'relay-test' && 'test' || 'build' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            git-v1-${{ inputs.stage == 'relay-test' && 'test' || 'build' }}-
+      - name: Prepare missing Git objects and downloads
+        id: delta
+        env:
+          OWRT_WORK: ${{ runner.temp }}/hosted
+        run: python3 tools/relay.py stage
+      - uses: actions/cache/save@v6
+        if: steps.delta.outputs.changed == 'true'
+        with:
+          path: ${{ runner.temp }}/hosted/**/mirrors
+          key: git-v1-${{ inputs.stage == 'relay-test' && 'test' || 'build' }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: delta-${{ github.run_id }}
+          path: ${{ runner.temp }}/delta/
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 1
+
+  receive:
+    needs: prefetch
+    runs-on: [self-hosted, Linux, X64, '12900F']
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: delta-${{ github.run_id }}
+          path: ${{ runner.temp }}/delta
+      - run: python3 tools/relay.py receive
+
+  build:
+    needs: [plan, receive]
+    if: >-
+      always() && !cancelled() && needs.plan.result == 'success' && github.ref == 'refs/heads/main' &&
+      inputs.stage != 'plan' && inputs.stage != 'relay-test' &&
+      (needs.receive.result == 'success' || inputs.fetch_mode == 'local' ||
+       inputs.stage == 'verify' || inputs.stage == 'image')
     runs-on: [self-hosted, Linux, X64, '12900F']
     timeout-minutes: 1440
     strategy:
@@ -114,8 +200,9 @@ jobs:
         run: |
           flags=()
           if [[ $SPLIT == true ]]; then flags+=(--split); fi
+          export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
           python3 tools/build.py "$STAGE" --group "$GROUP" --scope "$SCOPE" --custom "$PAIRS" --preset "$PRESET" --docker "$DOCKER_MODE" --mode "$MODE" "${flags[@]}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: >-
           steps.build.outputs.images != '' && !cancelled() &&
           (inputs.stage == 'verify' || (success() && inputs.stage != 'pool'))
@@ -130,7 +217,7 @@ jobs:
   publish:
     needs: [plan, build]
     if: >-
-      success() && inputs.publish && github.ref == 'refs/heads/main' &&
+      always() && !cancelled() && needs.build.result == 'success' && inputs.publish && github.ref == 'refs/heads/main' &&
       (inputs.stage == 'all' || inputs.stage == 'image')
     runs-on: ubuntu-24.04
     permissions:
@@ -143,7 +230,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           pattern: firmware-*-${{ github.run_id }}
           path: artifacts

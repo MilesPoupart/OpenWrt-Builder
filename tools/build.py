@@ -41,7 +41,7 @@ def fingerprint(g):
     distro = g["distro"]
     h.update(json.dumps(DATA["distros"][distro],sort_keys=True).encode())
     other = "immortal" if distro=="lede" else "lede"
-    skip = {ROOT/"tools/assets.py", sources.ROLLBACK, ROOT/"tools/release.py", ROOT/"tools/upstream.py",
+    skip = {ROOT/"tools/assets.py", sources.ROLLBACK, ROOT/"tools/release.py", ROOT/"tools/relay.py", ROOT/"tools/upstream.py",
             ROOT/f"patches/workarounds/{other}.sh"}
     if distro!="lede":
         skip.update((ROOT/"patches/workarounds/ext4.py",ROOT/"patches/workarounds/fix-python-package-compat.py"))
@@ -519,6 +519,13 @@ def execute(g,a,work):
         meta["inputs"]=[json.loads(row) for row in (tree.parent/"inputs.jsonl").read_text().splitlines()]
         meta["run"]=run_id
         resume.save(pending,meta)
+        shared=work/"downloads"
+        shared.mkdir(exist_ok=True)
+        dl=tree/"dl"
+        if dl.is_dir() and not dl.is_symlink() and not any(dl.iterdir()):
+            dl.rmdir()
+        if not dl.exists():
+            dl.symlink_to(shared)
         sources.retry(lambda: run(tree,"make","download","-j8"))
         run(tree,"make","-j"+str(a.jobs),"world")
         run(tree,"make","diffconfig")
@@ -578,6 +585,11 @@ def main():
     with (work/"build.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         os.environ.update(GIT_TERMINAL_PROMPT="0",BUILDER=str(ROOT),MIRRORS=str(work/"mirrors"))
+        if os.environ.get("FETCH_MODE")=="hosted" and a.stage in ("pool","all"):
+            receipt=work/"transfers"/(resume.run_id()+".json")
+            if not receipt.is_file():
+                raise SystemExit("Missing hosted download receipt on this runner")
+            os.environ["OWRT_RELAY"]=str(receipt)
         for folder in ("mirrors","out"):
             (work/folder).mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=work,prefix="run-") as cache:

@@ -21,6 +21,7 @@
 - **scope** 决定设备范围。`primary` 使用下表，`lede-all` 和 `immortal-all` 各选三台，`r2s-compare` 选两套 R2S，`all` 选全部六组。`custom` 允许在同名输入框中填写逗号分隔的组合，例如 `lede/r2s,immortal/r5c,immortal/x86`。
 - **preset** 决定插件。`published` 采用下表的默认档位，表外实验组合默认 lite。`lite`、`full` 各选一档，`variants` 同时生成两档。具体内容见[固件版本说明](../../README.md)。
 - **docker** 独立于插件档位。`auto` 仅为 ImmortalWrt R5C 和 x86 开启，`enabled` 全开，`disabled` 全关，`both` 为每档生成带和不带 Docker 的版本。
+- **fetch_mode** 决定 `pool` 和 `all` 的下载位置。默认 `hosted`，选 `local` 可直接在编译机下载。
 - **publish** 默认勾选。仅 `all` 和 `image` 会发布固件。测试新配置时可取消勾选，先从 Artifacts 下载验证。
 - **split** 控制 Rockchip 设备是否分开编译。默认同一源码下的 R2S 与 R5C 共用包池，分别生成根文件系统。勾选后两台单独编译。不同源码和架构始终分开。
 
@@ -35,6 +36,7 @@
 | stage | 执行内容 | 可下载产物 |
 | --- | --- | --- |
 | `plan` | 测试并生成构建矩阵 | `plan.json` |
+| `relay-test` | 用小型 Git 仓库和测试文件验证两端传输，使用独立测试缓存，不编译或发布 | 缓存索引和差额 |
 | `verify` | 准备源码和 feeds，检查菜单、依赖与 Kconfig | 验证报告、可用配置和日志 |
 | `pool` | 编译工具链、软件包和 ImageBuilder，保留在 runner | 无，供后续制镜像使用 |
 | `image` | 使用已有成功包池制作镜像 | 固件和校验文件 |
@@ -52,7 +54,20 @@
 
 计划检查、临时修复上游检查和 Release 发布在 GitHub 托管的 Ubuntu 24.04 上运行，只有发布任务有写入权限。其余阶段还需要持久化的 Linux x64 自托管 runner，标签为 `self-hosted`、`Linux`、`X64`、`12900F`。准备好 OpenWrt 编译依赖、Python 3.10+、rsync、Ruby 和 YAML。工作流仅支持手动触发，实际构建限定在 `main`。请将公开仓库的自托管环境与个人文件、凭据隔离。
 
-旧仓把下载缓存装进 Docker 镜像中转。新仓由自托管机直接拉取源码、下载依赖，复用本机缓存。无需安装 Docker 来传输文件，也无需填写 Docker Hub 凭据。`docker` 输入只决定固件是否预装 Docker。首次使用请在仓库 Settings → Actions → Runners 确认自托管机在线且标签匹配。
+仓库级 Runner 只能服务一个仓库。同一台机器可在不同目录注册多个实例，分别启动。每个实例使用独立的 `_work` 和凭据。新仓 Runner 需带 `12900F` 标签。仓库 Settings → Actions → Runners 应显示在线。多仓并行任务会争用 CPU、内存和磁盘，建议错峰编译。
+
+## GitHub 托管机预下载
+
+无需安装 Docker 来传输文件，也无需 Docker Hub Token。`docker` 输入只决定固件是否预装 Docker。先运行 `relay-test`，在 Summary 对比连续两次的 Git 包和依赖文件数量。正常情况下第二次仅传索引。
+
+1. `inventory` 在编译机检查剩余空间，生成 Git 引用、下载文件名与 SHA256、兼容包池输入的清单。只扫描 Builder 自己的工作区。
+2. `prefetch` 在托管机更新所需分支，复用 Git 镜像缓存。兼容包池的输入未变时跳过依赖下载。否则按当前选包执行 make download，同名且配方校验值匹配的文件直接跳过。各组共用下载目录。
+3. `receive` 将缺少的 Git 数据和下载文件导入编译机，校验后保留当次源码索引。索引和增量 Artifacts 保留 1 天，公开仓库的产物可被下载，请勿往缓存里放私有文件。
+4. `build` 在同一台编译机使用当次源码和共享下载目录。重跑失败的编译无需再次传输已接收的缓存。编译机仍执行 make download 查漏，未提供可靠哈希的包、额外构建依赖和制镜像时的预置资源仍可能联网。GitHub 缓存失效后，托管机可能需要重新获取上游数据。
+
+`local` 跳过中转，复用同一份下载缓存。`verify` 直接在编译机校验配置，`image` 使用原包池。托管机空间不足、网络受限或传输产物过期时，可以另开一次 `local` 运行。
+
+### 磁盘与工作区
 
 默认工作区为 `~/owrt-build`，可通过 `OWRT_WORK` 指定原生 Linux 目录。WSL 同时检查虚拟盘和宿主卷，`OWRT_HOST_DRIVE` 默认为 `/mnt/d`，应指向 VHDX 所在卷。
 
