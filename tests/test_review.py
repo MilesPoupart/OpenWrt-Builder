@@ -30,6 +30,15 @@ class OfflineReview(unittest.TestCase):
         rules = json.loads((DOCS.parent / "profiles/targets.json").read_text(encoding="utf8"))
         for app in rules["base_apps"]:
             self.assertEqual(apps[app][2], ["两档"] * 4, app)
+        moved = data("moved")
+        self.assertEqual(len(moved),35)
+        for app, (reason, *before) in moved.items():
+            self.assertTrue(reason and any(before))
+            self.assertEqual(len(before),4)
+            if app != "oui":
+                self.assertNotIn("两档", apps[app][2])
+                self.assertIn("full", apps[app][2])
+        self.assertEqual(apps["oui"][2], ["两档","—","两档","—"])
         self.assertIsNone(data("usage"))
         self.assertEqual(data("reasons"), [])
         self.assertNotIn("配置+进程", html)

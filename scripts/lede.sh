@@ -35,6 +35,13 @@ pushd package/community
 
 fetch sbwml/luci-app-dockerman@openwrt-24.10 luci-app-dockerman
 
+# The pinned LEDE feeds already provide Nikki and its LuCI frontend.
+fetch linkease/istore istore
+if [[ $BOARD == x86 ]]; then
+    github_partial_clone Lienol openwrt-package main luci-app-guest-wifi luci-app-guest-wifi
+    github_partial_clone Lienol openwrt-package main luci-app-ssr-mudb-server luci-app-ssr-mudb-server
+fi
+
 # Add luci-app-watchcat-plus
 rm -rf ../../customfeeds/luci/applications/luci-app-watchcat-plus
 fetch 0x676e67/luci-app-watchcat-plus luci-app-watchcat-plus

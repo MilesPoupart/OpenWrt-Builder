@@ -37,6 +37,10 @@ pushd package/community
 fetch nikkinikki-org/OpenWrt-nikki OpenWrt-nikki
 fetch linkease/istore istore
 
+# Match the locked LEDE frontends without replacing native feed packages.
+github_partial_clone MilesPoupart luci openwrt-25.12 applications/luci-app-filetransfer ../../customfeeds/luci/applications/luci-app-filetransfer
+github_partial_clone MilesPoupart luci master applications/luci-app-wireguard ../../customfeeds/luci/applications/luci-app-wireguard
+
 # Add luci-app-watchcat-plus
 rm -rf ../../customfeeds/luci/applications/luci-app-watchcat-plus
 fetch 0x676e67/luci-app-watchcat-plus luci-app-watchcat-plus

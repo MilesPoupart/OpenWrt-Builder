@@ -17,28 +17,36 @@
     "cifs-mount","frpc","frps","irqbalance","linkease","lucky","netdata",
     "nfs","oaf","openlist2","samba4","vlmcsd","vsftpd","wrtbwmon"
   ],
-  "x86_base_apps": ["bandix","dufs","filemanager","netspeedtest","onliner","poweroffdevice","ramfree","taskplan","wolplus"],
+  "source_base_apps": {"lede":["oui"],"immortal":[]},
   "docker_default": ["immortal/r5c","immortal/x86"],
   "docker": ["docker","docker-compose","dockerd","containerd","runc","luci-lib-docker","luci-app-dockerman"],
-  "full_apps": [],
-  "x86_full_apps": [
-    "aliyundrive-webdav","aria2","kodexplorer","qbittorrent","rclone","transmission","airplay2",
-    "ustreamer","udpxy","tinyproxy"
+  "full_apps": [
+    "adguardhome","aliyundrive-webdav","aria2","autoreboot","bandix","commands","design-config",
+    "diskman","dufs","eqos","filetransfer","ipsec-server","kodexplorer","minidlna",
+    "mosdns","netspeedtest","nikki","onliner","passwall","passwall2",
+    "poweroffdevice","pptp-server","qbittorrent","ramfree","ssr-plus","store","taskplan",
+    "tinyproxy","udpxy","upnp","usb-printer","wireguard","wol","wolplus",
+    "xlnetacc"
   ],
-  "extra_full_apps": [
-    "adguardhome","homeproxy","mosdns","nikki","passwall","passwall2","ssr-plus",
-    "vssr","nps","ssr-mudb-server","unblockneteasemusic","xlnetacc","minidlna","ps3netsrv",
-    "softethervpn","music-remote-center"
+  "x86_full_apps": [
+    "airplay2","filebrowser","filemanager","guest-wifi","hd-idle","homeproxy","music-remote-center",
+    "mwan3","nlbwmon","nps","openvpn-server","ps3netsrv","rclone","softethervpn",
+    "sqm","ssr-mudb-server","transmission","uhttpd","unblockneteasemusic","ustreamer","wifischedule"
   ],
   "full_packages": [
     "qbittorrent","rclone","rclone-config","rclone-ng","rclone-webui-react","aliyundrive-webdav","adguardhome",
     "aria2","aria2-openssl","ariang","ariang-nginx","webui-aria2","transmission-cli","transmission-daemon",
     "transmission-remote","transmission-web-control","mosdns","minidlna","ps3netsrv","tinyproxy","udpxy",
-    "ustreamer","shairport-sync-openssl","softethervpn5-bridge","softethervpn5-client","softethervpn5-server","softethervpn5-libs"
+    "ustreamer","shairport-sync-openssl","softethervpn5-bridge","softethervpn5-client","softethervpn5-server","softethervpn5-libs","bandix",
+    "dufs","hd-idle","p910nd","pptpd","miniupnpd-nftables","miniupnpd-iptables","etherwake",
+    "sqm-scripts","mwan3","wifischedule","openvpn-easy-rsa","openvpn-openssl","ookla-speedtest","homebox",
+    "adbyby","npc","nikki","luci-theme-design"
   ],
   "base_packages": ["nlbwmon","luci-theme-argon"],
   "required_backends": [
     "kmod-fs-cifs","samba4-server","vsftpd","nfs-kernel-server","frpc","frps","openlist2",
     "netdata","lucky","linkease","kmod-oaf","irqbalance","vlmcsd"
-  ]
+  ],
+  "rockchip_full_apps": ["cpufreq","oled"],
+  "source_full_apps": {"lede-rockchip":["adbyby-plus","vssr"]}
 }

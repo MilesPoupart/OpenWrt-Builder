@@ -46,6 +46,44 @@ class Builder(unittest.TestCase):
             config = symbols(render(g))
             self.assertTrue(all(config.get("PACKAGE_"+p)=="y" for p in required))
 
+    def test_luci_allowlist(self):
+        from plan import DATA
+        base={"luci-app-"+a for a in DATA["base_apps"]}
+        self.assertEqual(len(base),28)
+        for g in plan("all","variants",docker="both"):
+            pool={p for i in g["images"] for p in i["required"]}
+            pool.update(["luci-app-unplanned","luci-i18n-unplanned-zh-cn",
+                         "luci-app-dockerman","luci-i18n-dockerman-zh-cn",
+                         "luci-i18n-base-zh-cn","luci-i18n-openclash-zh-cn",
+                         "luci-i18n-wol-zh-cn","nlbwmon","wireguard-tools"])
+            for i in g["images"]:
+                chosen=set(packages(i,pool))
+                self.assertNotIn("luci-i18n-unplanned-zh-cn",chosen)
+                self.assertEqual("luci-i18n-dockerman-zh-cn" in chosen,i["docker"])
+                self.assertEqual("luci-i18n-wol-zh-cn" in chosen,i["version"]=="full")
+                self.assertTrue({"nlbwmon","wireguard-tools","luci-i18n-base-zh-cn",
+                                 "luci-i18n-openclash-zh-cn"} <= chosen)
+                apps={p for p in chosen if p.startswith("luci-app-")}
+                required=(base | ({"luci-app-oui"} if g["distro"]=="lede" else set())) if i["version"]=="lite" else {
+                    p for p in i["required"] if p.startswith("luci-app-")}
+                self.assertEqual(apps,required | ({"luci-app-dockerman"} if i["docker"] else set()))
+
+    def test_imagebuilder_defaults(self):
+        from build import ib_exclusions, ib_defaults
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)
+            info="Default Packages: base luci-app-wol\nAvailable Profiles:\nr2s:\n    Packages: extra\n"
+            self.assertEqual(ib_defaults(path,info,"r2s"),["base","luci-app-wol","extra"])
+            (path/"default-packages").write_text("base busybox")
+            self.assertEqual(ib_defaults(path,info,"r2s"),["base","busybox"])
+        item=plan("custom","lite","lede/r2s")[0]["images"][0]
+        defaults=["luci-app-wol","luci-app-oui","luci-app-upnp","luci-app-test",
+                  "luci-i18n-test-zh-cn","luci-app-firewall","busybox","-ignored"]
+        excluded=set(ib_exclusions(item,{"luci-app-wolplus"},defaults))
+        self.assertTrue({"luci-app-wol","luci-app-wolplus","luci-app-upnp",
+                         "luci-app-test","luci-i18n-test-zh-cn"} <= excluded)
+        self.assertFalse({"luci-app-oui","luci-app-firewall","busybox","-ignored"} & excluded)
+
     def test_shared_manifest(self):
         from build import outputs, inventory
         with tempfile.TemporaryDirectory() as d:
@@ -101,7 +139,7 @@ class Builder(unittest.TestCase):
         with (ROOT/"docs/manifest.csv").open(encoding="utf-8-sig") as f:
             names={r["name"] for r in csv.DictReader(f) if r["x86"]}
         images=plan("custom","variants","immortal/x86",docker="both")[0]["images"]
-        self.assertEqual([len(packages(i,names)) for i in images],[966,973,1039,1046])
+        self.assertEqual([len(packages(i,names)) for i in images],[899,906,1039,1046])
         lite, lite_docker, full, full_docker = [set(packages(i,names)) for i in images]
         self.assertTrue(lite < full and lite_docker < full_docker)
         self.assertTrue(lite < lite_docker and full < full_docker)

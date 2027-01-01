@@ -35,16 +35,12 @@ def plan(scope="primary", preset="published", custom="", split=False, docker="au
         for version in versions:
             if version == "published":
                 version = DATA["primary"].get(pair, "lite")
-            extensions = DATA["full_apps"] + DATA["x86_full_apps"] + DATA["extra_full_apps"]
-            omit = DATA["full_packages"] + ["luci-app-"+app for app in extensions]
-            required = DATA["base_apps"].copy()
-            if board == "x86":
-                required += DATA["x86_base_apps"]
+            required = DATA["base_apps"] + DATA["source_base_apps"][distro]
+            omit = DATA["full_packages"].copy()
             if version == "full":
                 omit = []
-                required += DATA["full_apps"]
-                if board == "x86":
-                    required += DATA["x86_full_apps"]
+                required += DATA["full_apps"] + DATA[board+"_full_apps"]
+                required += DATA["source_full_apps"].get(f"{distro}-{board}", [])
             choices = {"auto": (pair in DATA["docker_default"],), "enabled": (True,),
                        "disabled": (False,), "both": (False, True)}
             for enabled in choices[docker]:
@@ -104,6 +100,12 @@ def render(g, ib=True):
 
 def packages(image, names):
     selected = set(names) - set(image["omit"])
-    prefixes = tuple("luci-i18n-"+p[len("luci-app-"):]+"-" for p in image["omit"]
+    # Use a positive list for LuCI. Seeds and future defaults must not grow lite.
+    allowed = set(image["required"])
+    if image["docker"]:
+        allowed.add("luci-app-dockerman")
+    removed = {p for p in selected if p.startswith("luci-app-") and p not in allowed}
+    selected -= removed
+    prefixes = tuple("luci-i18n-"+p[len("luci-app-"):]+"-" for p in removed | set(image["omit"])
                      if p.startswith("luci-app-"))
     return sorted(p for p in selected if not p.startswith(prefixes))

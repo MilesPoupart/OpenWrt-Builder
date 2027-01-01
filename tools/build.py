@@ -210,6 +210,25 @@ exit 0
     assets.install(root,"amd64-v2" if device=="x86" else "arm64",device)
 
 
+def ib_defaults(ib, info, profile):
+    # LEDE standalone uses the APK list. ImmortalWrt expands make variables.
+    path=ib/"default-packages"
+    if path.is_file():
+        return path.read_text().split()
+    base=re.search(r"(?m)^Default Packages:[ \t]*(.*)$",info)
+    if not base:
+        raise ValueError("Missing ImageBuilder default packages")
+    part=info.partition("\n"+profile+":\n")[2]
+    extra=re.search(r"(?m)^[ \t]+Packages:[ \t]*(.*)$",part.split("\n\n",1)[0])
+    return base[1].split() + (extra[1].split() if extra else [])
+
+
+def ib_exclusions(item, names, defaults):
+    # Standalone APK ImageBuilder adds default-packages after our explicit list.
+    candidates = set(names) | {p for p in defaults if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9+_.-]*",p)}
+    return sorted(set(item["omit"]) | (candidates - set(packages(item,candidates))))
+
+
 def image(g, item, tree, files, out):
     device=item["device"]
     d=g["devices"][device]
@@ -219,7 +238,6 @@ def image(g, item, tree, files, out):
     # The IB already supplies its kernel, libc and base-files pins.
     args=[p for p in chosen if p not in ("kernel","base-files","libc")]
     args+=sorted(set(d["drivers"])-names)
-    args+=["-"+p for p in sorted(set(item["omit"]) | (names-set(chosen)))]
     must=set(item["required"])|set(DATA["required_backends"])|set(d["drivers"])|{"luci-app-openclash","smartdns","firewall4","zsh"}
     if item["docker"]:
         must.update(["docker","dockerd","containerd","runc","docker-compose","luci-app-dockerman"])
@@ -229,6 +247,8 @@ def image(g, item, tree, files, out):
         run(tmp,"tar","-xf",files[0])
         ib, = tmp.glob("*imagebuilder*")
         info=run(ib,"make","info",capture=True)
+        defaults=ib_defaults(ib,info,d["profile"])
+        args+=["-"+p for p in ib_exclusions(item,names,defaults)]
         if d["profile"] not in info:
             raise ValueError("Profile not present in ImageBuilder")
         overlay(g,device,tree,tmp/"overlay")
