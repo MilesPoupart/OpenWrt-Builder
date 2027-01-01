@@ -1,61 +1,48 @@
-# OpenWrt Builder
+# OpenWrt 固件 · NanoPi R2S、R5C 与畅网 P2
 
-单个 main 分支管理两套源码和三台设备。这里是合并验证仓，原仓继续承担正式发布。历史差异、上游清单、发布频率与迁移依据见 [审计快照](docs/README.md)。快照描述旧仓和当时的提案，当前命令以本页为准。
+OpenWrt Builder 合并了 [OpenWrt_RockChip](https://github.com/MilesPoupart/OpenWrt_RockChip) 的 `LuCI-25.12`、`immortal` 分支和 [OpenWRT_x86_x64](https://github.com/MilesPoupart/OpenWRT_x86_x64) 的 `immortal` 分支。三款设备都可以选 LEDE 或 ImmortalWrt，插件分为 `lite` 和 `full` 两版，Docker 单独可选。
 
-|默认组合|插件档位|Docker|首次启动 LAN 目标|根分区 MiB|
-|---|---|---|---|---|
-|LEDE · R2S|lite|关|192.168.2.1|1100|
-|ImmortalWrt · R5C|full|开|192.168.3.1|1200|
-|ImmortalWrt · x86-64|full|开|192.168.4.1|1680|
+## 选固件与首次登录
 
-详见[两仓逐文件迁移核对](docs/file-mapping.md)、[Kconfig 修复和验证](docs/kconfig-fix.md)及[首轮记录](docs/verification.md)。
+用网线将电脑接到路由器的 LAN 口，打开对应的管理地址，使用 **`root`** 登录 LuCI。下表列出各设备的默认固件组合和全新安装时的登录信息。
 
-## 插件复核
+| 设备 | 默认固件 | 管理地址 | 初始密码 |
+| --- | --- | --- | --- |
+| NanoPi R2S | LEDE · lite | [192.168.2.1](http://192.168.2.1/) | `password` |
+| NanoPi R5C | ImmortalWrt · full + Docker | [192.168.3.1](http://192.168.3.1/) | 留空 |
+| 畅网 P2（x86-64） | ImmortalWrt · full + Docker | [192.168.4.1](http://192.168.4.1/) | 留空 |
 
-[离线复核页](docs/review.html) 汇集旧配置差异、插件用途和四组装包预期。选择只记录复核意向。含逐机证据的 review-local.html 仅在本地生成，和 device-usage.csv 一起排除在 Git 及工作流产物外。两页导出的记录只包含选择与备注，请勿在备注中填写敏感信息。
+**管理地址由设备决定，初始密码由系统决定。** 例如，R2S 换用 ImmortalWrt 后仍访问 `192.168.2.1`，密码留空即可。R5C 或 P2 换用 LEDE 时，初始密码为 `password`。切换插件版本或 Docker 选项不影响登录信息。
 
-## GitHub Actions
+首次登录后请立即设置自己的管理员密码。保留配置升级时，优先使用原来的管理地址和密码。登录信息依据 [LEDE](https://github.com/coolsnowwolf/lede/tree/3ce767bad67e68b3cb3aa2f533212acceba614c9#readme)、[ImmortalWrt](https://github.com/MilesPoupart/immortalwrt/tree/2042dae9d56e17bb7dfe348f3c8b90f14fe55d98#readme) 和本仓的首次启动配置整理，尚待新镜像实机验证。
 
-打开 Actions → OpenWrt Builder → Run workflow。默认 plan 生成构建计划，下载并解压 artifact 后可打开 [review.html](docs/review.html) 逐项复核旧版配置。选择只保存在浏览器，可导出 JSON 或复制摘要，不会自动修改构建。
+## lite 和 full 怎么选
 
-选择 verify 在 main 的自托管 runner 上检查配置，按组选取设备和版本，保留验证报告与可用的配置、日志，正常退出或抛出异常时清理临时源码。选择 all 完整构建，pool 只编译包池，image 从已有池出镜像。无需登录 runner 执行命令。
+日常上网、使用 OpenClash、异地组网或共享硬盘，选 **lite** 即可。需要在路由器上下载文件、运行媒体服务，或使用 PassWall、AdGuard Home 等插件，选 **full**。同一设备、系统和 Docker 选项下，full 包含 lite 的全部功能。
 
-<details>
-<summary>开发测试与工作流内部命令</summary>
+| 用途 | lite 和 full 都有 | full 额外提供 |
+| --- | --- | --- |
+| 网络代理与 DNS | OpenClash、SmartDNS | PassWall、PassWall 2、Nikki、ShadowsocksR Plus+、AdGuard Home、MosDNS |
+| 远程访问与组网 | DDNS、FRP 客户端和服务端、Lucky、EasyTier、ZeroTier | IPsec 服务端、WireGuard 管理页 |
+| 文件共享与下载 | Samba4、NFS、CIFS 挂载、OpenList、Dufs、FTP 服务 | qBittorrent、Aria2、阿里云盘 WebDAV、MiniDLNA |
+| 流量与设备管理 | Bandix、实时流量统计、网速测试、设备限速、DiskMan、WOLPlus | 计划任务、应用商店、USB 打印共享、Design 主题及设置页 |
 
-在仓库根目录运行。计划和配置生成仅需 Python 3.10+。真实准备与编译使用装好 OpenWrt 编译依赖的 Linux 或 WSL，普通用户运行。测试 OpenClash 策略还需要 Ruby 和 YAML。
+两版均支持 SSH 登录和 WinSCP 的 SFTP、SCP 连接，并保留 `fdisk`。需要运行容器时，选择文件名带 `-docker` 的镜像，包含 Docker、Docker Compose 和 LuCI 容器管理页。
 
-```sh
-python3 -m unittest discover -s tests -v
-python3 tools/build.py plan
-python3 tools/build.py plan --scope all --preset variants
-python3 tools/build.py config --group immortal-x86
-python3 tools/build.py prepare --scope custom --custom immortal/x86 --preset variants
-```
+### 设备和系统差异
 
-`prepare` 联网检出锁定提交，应用适配及临时修复，生成 feeds 索引并运行 make defconfig。每次创建独立 check 目录，结束后可按输出路径检查。它不会创建可复用的编译池。
+- **R2S、R5C** 的两版都带 CPU 调频。OLED 显示仅用于 R2S full。
+- **P2 full** 另有 HomeProxy、OpenVPN 服务端、SQM 队列管理、Transmission、Rclone、硬盘休眠和 nlbwmon 长期流量报表。其他版本也保留 nlbwmon 统计后台。启用 OpenVPN 服务端前，请将示例证书和私钥换成自己的。
+- **LEDE** 采用 Linux 6.18，带 OUI 设备厂商识别。R2S 和 R5C 的 LEDE full 还带 Adbyby Plus 和 VSSR。**ImmortalWrt** 采用 Linux 6.12。
 
-以下命令需要足够空间。首次可只验证 x86，四种组合共用一次工具链和软件包编译。
+[完整插件对照表](docs/plugin-apps.csv)按系统和架构列出 LuCI 应用。预装插件仍需按用途配置和启用。
 
-```sh
-python3 tools/build.py pool --scope custom --custom immortal/x86 --preset variants --docker both --mode clean
-python3 tools/build.py image --scope custom --custom immortal/x86 --preset lite --docker disabled
-python3 tools/build.py all --scope primary --preset variants --mode incremental --jobs 12
-```
+## 下载与识别镜像
 
-</details>
+新仓验证期间，可从原仓下载已发布的 [R2S / R5C 固件](https://github.com/MilesPoupart/OpenWrt_RockChip/releases) 和 [x86-64 固件](https://github.com/MilesPoupart/OpenWRT_x86_x64/releases)。旧版的插件与登录信息以对应发布说明为准。
 
-- `primary` 选表中三条线。`lede-all`、`immortal-all` 各选三台，`r2s-compare` 对照两套 R2S，`all` 覆盖六种组合。`custom` 传入逗号分隔的发行版/设备对。表外三组为实验目标。
-- 任一实机已配置或在用的插件纳入全部设备的 lite，full 继承 lite。lite 共用 42 个 LuCI 应用，Rockchip 另带 CPU 调频，LEDE 另带 OUI。OLED 仅 R2S full 安装。见[最新分档](docs/plugin-tiers.md)。Docker 仍独立选择。插件只分 `lite` 和 `full`。`published` 根据上表选择档位，实验组合默认 lite。`variants` 同时选择两档。见[插件依据与实测](docs/plugin-tiers.md)。
-- Docker 独立于档位。`auto` 仅为 ImmortalWrt R5C 与 x86 开启，`enabled` 全开，`disabled` 全关，`both` 每个档位都输出带和不带 Docker 的镜像。含 Docker 的文件名追加 -docker。选择 all 范围、variants 和 both 生成 24 种组合，按四组串行处理。
-- 按发行版和目标架构分池。两台 Rockchip 同时选择时使用多设备配置，`--split` 强制独立。跨发行版、跨架构、不同设备集合均不共享二进制包。`image` 需要同设备集合和相容的成功池，可用 variants + both 池单独出任一组合。
-- `incremental` 在输入指纹一致且关键产物校验通过后重用编译树。缺失则新建。`clean` 新建独立编译树，保留下载镜像和旧池。`image` 不接受 clean。失败的增量任务不标记为成功。不会自动删除旧目录。
-- 默认工作区 `~/owrt-build`，用 `OWRT_WORK` 设置原生 Linux 目录。WSL 同时检查虚拟盘和宿主卷，默认 `OWRT_HOST_DRIVE=/mnt/d`，请按 VHDX 所在卷设置。新池至少 110 GiB，已建池编译 25 GiB，验证和制镜像 15 GiB。这些是每组启动门槛，多组保留的空间会累加。
-- [GitHub Actions](.github/workflows/build.yml) 默认只规划。main 上的真实构建使用带 12900F 标签的持久 Linux x64 runner，按组串行。再次单独制镜像需要相同工作区。通过校验的组上传独立 artifact，保留 7 天。不会发布 Release 或刷机。
+新仓生成镜像后，可在 [GitHub Actions](https://github.com/MilesPoupart/OpenWrt-Builder/actions/workflows/build.yml) 的成功运行记录中打开 **Artifacts**，选择以 `all-` 或 `image-` 开头的压缩包。解压后按设备和版本选择镜像，刷写前请备份配置并核对 `sha256sums`。
 
-## 维护
+例如，`immortal-x86-full-docker-squashfs-combined-efi.img.gz` 是 P2 的 ImmortalWrt full 镜像，包含 Docker，使用 SquashFS 和 UEFI 启动。R2S 与 R5C 的镜像名分别含 `r2s` 和 `r5c`，刷写时请核对型号。
 
-- [Git 锁](locks/git.json) 固定源码和适配脚本引用的仓库。[资源锁](locks/assets.json) 校验内核程序、规则库和风扇脚本。软件包配方中的其他下载仍由 OpenWrt 处理。更新锁后先检查 defconfig 的丢项和 feed 警告。
-- [长期覆写](data/openclash/policy.rb) 由构建脚本装入上游 hook。`openclash.config.builder_policy` 默认 auto，可设 provider 或 off。未检测到本地 UDP 6053 或缺少模板规则时仅处理 Provider。`builder_bootstrap` 和 `builder_provider_retry` 仅在设备端填写空格分隔域名。后者只对明确列出的 HTTPS 主机移除 DIRECT。未验证 SmartDNS 上游、代理组和分流前，请按[回归表](docs/openclash-fw4.md)检查。fw4 等待上游正式版本，未覆盖其运行时文件。
-- [临时修复](patches/workarounds/README.md) 包含 Kconfig、TUIC、OpenVPN 配置文件路径、两套源码的 feed 依赖和 UPX，以及 LEDE 的 GN、Python、mt76 与 libssh 适配。其余备用补丁默认关闭。
-- 产物位于工作区 out 下。预期为 Rockchip sysupgrade 或 x86 combined-efi 的 ext4 和 squashfs 压缩镜像，附清单、配置、SHA-256 和组级 complete.json。完整工具链编译、实际出镜像、升级保留配置和实机联网均需进一步验收。请勿将计划或装包模拟视为已通过刷机验证。
+[GitHub Actions 构建说明](.github/workflows/README.md)
