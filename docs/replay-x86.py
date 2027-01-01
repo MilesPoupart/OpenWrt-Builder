@@ -30,9 +30,9 @@ def main(work):
            "--repositories-file", "/dev/null", "--repository", index.as_uri(),
            "--no-network", "--no-cache", "add", "--arch", "x86_64", "--no-scripts"]
     subprocess.run([*cmd, "--initdb"], check=True, stdout=subprocess.DEVNULL)
-    for entry in plan("custom","variants","immortal/x86")[0]["images"]:
+    for entry in plan("custom","variants","immortal/x86",docker="both")[0]["images"]:
         name = entry["name"]
-        omit = set(entry["omit"])
+        omit = set(baseline) - set(packages(entry,baseline))
         requested = set(packages(entry,baseline)) - {"kernel","libc","base-files"}
         result = subprocess.run([*cmd, "--simulate", *sorted(requested), *pins],
                                 check=True, stdout=subprocess.PIPE, text=True)

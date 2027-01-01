@@ -9,9 +9,12 @@ SCOPES = ("primary", "lede-all", "immortal-all", "r2s-compare", "all", "custom")
 PRESETS = ("published", "variants", *DATA["versions"])
 
 
-def plan(scope="primary", preset="published", custom="", split=False):
+DOCKER_MODES = ("auto", "enabled", "disabled", "both")
+
+
+def plan(scope="primary", preset="published", custom="", split=False, docker="auto"):
     combos = [f"{s}/{d}" for s in DATA["distros"] for d in DATA["devices"]]
-    if scope not in SCOPES or preset not in PRESETS:
+    if docker not in DOCKER_MODES or scope not in SCOPES or preset not in PRESETS:
         raise ValueError("Invalid scope or preset")
     chosen = {"primary": list(DATA["primary"]), "all": combos,
               "r2s-compare": [x for x in combos if x.endswith("/r2s")],
@@ -30,17 +33,26 @@ def plan(scope="primary", preset="published", custom="", split=False):
         group["devices"][device] = cfg
         versions = DATA["versions"] if preset == "variants" else [preset]
         for version in versions:
-            # Preserve original R2S lite contents in published, even though it includes NAS.
             if version == "published":
-                version = DATA["primary"].get(pair, "common")
-            baseline = pair == "lede/r2s" and version == "lite"
-            omit = [] if version == "docker" else DATA["docker"].copy()
-            if version == "lite" and not baseline:
-                omit += DATA["nas"]
-            name = f"{distro}-{device}-{version}"
-            group["images"].append(dict(name=name, device=device, version=version,
-                                        experimental=pair not in DATA["primary"],
-                                        omit=omit, zh_only=version == "common" and pair == "lede/r2s"))
+                version = DATA["primary"].get(pair, "lite")
+            extensions = DATA["full_apps"] + DATA["x86_full_apps"] + DATA["extra_full_apps"]
+            omit = DATA["full_packages"] + ["luci-app-"+app for app in extensions]
+            required = DATA["base_apps"].copy()
+            if board == "x86":
+                required += DATA["x86_base_apps"]
+            if version == "full":
+                omit = []
+                required += DATA["full_apps"]
+                if board == "x86":
+                    required += DATA["x86_full_apps"]
+            choices = {"auto": (pair in DATA["docker_default"],), "enabled": (True,),
+                       "disabled": (False,), "both": (False, True)}
+            for enabled in choices[docker]:
+                name = f"{distro}-{device}-{version}" + ("-docker" if enabled else "")
+                group["images"].append(dict(name=name, device=device, version=version,
+                    docker=enabled, experimental=pair not in DATA["primary"],
+                    omit=omit + ([] if enabled else DATA["docker"]),
+                    required=["luci-app-"+a for a in required]))
     return list(groups.values())
 
 
@@ -72,7 +84,10 @@ def render(g, ib=True):
         cfg.update(TARGET_MULTI_PROFILE="y", TARGET_PER_DEVICE_ROOTFS="y", TARGET_ALL_PROFILES="n")
     for dev in g["devices"].values():
         cfg[("TARGET_DEVICE_" + prefix[7:] if multi else prefix) + "_DEVICE_" + dev["profile"]] = "y"
-    if any(i["version"] == "docker" for i in g["images"]):
+    for item in g["images"]:
+        for pkg in item["required"]:
+            cfg["PACKAGE_"+pkg] = "y"
+    if any(i["docker"] for i in g["images"]):
         cfg.update(DOCKER_CGROUP_OPTIONS="y", DOCKER_NET_MACVLAN="y", DOCKER_STO_EXT4="y")
         for p in ("docker", "docker-compose", "dockerd", "luci-app-dockerman",
                   "luci-i18n-dockerman-zh-cn", "luci-lib-docker"):
@@ -89,6 +104,6 @@ def render(g, ib=True):
 
 def packages(image, names):
     selected = set(names) - set(image["omit"])
-    if image["zh_only"]:
-        selected = {p for p in selected if not p.startswith("luci-i18n-") or p.endswith("-zh-cn")}
-    return sorted(selected)
+    prefixes = tuple("luci-i18n-"+p[len("luci-app-"):]+"-" for p in image["omit"]
+                     if p.startswith("luci-app-"))
+    return sorted(p for p in selected if not p.startswith(prefixes))

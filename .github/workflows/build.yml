@@ -14,8 +14,13 @@ on:
       preset:
         description: Select preset
         type: choice
-        options: [published, variants, lite, common, docker]
+        options: [published, variants, lite, full]
         default: published
+      docker:
+        description: "Docker 独立选项。auto 沿用设备默认，both 同时出带与不带 Docker 的镜像"
+        type: choice
+        options: [auto, enabled, disabled, both]
+        default: auto
       stage:
         description: "verify 只检查配置，pool 编译包池，image 只出镜像，all 完整构建"
         type: choice
@@ -36,6 +41,7 @@ permissions:
 
 env:
   SCOPE: ${{ inputs.scope }}
+  DOCKER_MODE: ${{ inputs.docker }}
   PRESET: ${{ inputs.preset }}
   PAIRS: ${{ inputs.custom }}
   STAGE: ${{ inputs.stage }}
@@ -59,7 +65,7 @@ jobs:
           [[ $STAGE != image || $MODE != clean ]] || exit 2
           flags=()
           if [[ $SPLIT == true ]]; then flags+=(--split); fi
-          python3 tools/build.py plan --scope "$SCOPE" --preset "$PRESET" --custom "$PAIRS" "${flags[@]}" > plan.json
+          python3 tools/build.py plan --scope "$SCOPE" --preset "$PRESET" --docker "$DOCKER_MODE" --custom "$PAIRS" "${flags[@]}" > plan.json
           cat plan.json
           echo "matrix=$(jq -c . plan.json)" >> "$GITHUB_OUTPUT"
       - name: Save plan and offline migration review
@@ -71,6 +77,8 @@ jobs:
             plan.json
             docs/review.html
             docs/legacy-files.csv
+            docs/plugin-apps.csv
+            docs/plugin-tiers.md
           if-no-files-found: error
           retention-days: 7
   build:
@@ -94,7 +102,7 @@ jobs:
         run: |
           flags=()
           if [[ $SPLIT == true ]]; then flags+=(--split); fi
-          python3 tools/build.py "$STAGE" --group "$GROUP" --scope "$SCOPE" --custom "$PAIRS" --preset "$PRESET" --mode "$MODE" "${flags[@]}"
+          python3 tools/build.py "$STAGE" --group "$GROUP" --scope "$SCOPE" --custom "$PAIRS" --preset "$PRESET" --docker "$DOCKER_MODE" --mode "$MODE" "${flags[@]}"
       - uses: actions/upload-artifact@v4
         if: >-
           steps.build.outputs.images != '' && !cancelled() &&

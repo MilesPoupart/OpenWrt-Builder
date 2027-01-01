@@ -43,8 +43,8 @@ class Configuration(unittest.TestCase):
 
     def test_matrix_coverage(self):
         entries = [entry for g in plan("all") for entry in cases(g["id"])]
-        self.assertEqual(len(entries), 32)
-        self.assertEqual(len({render(g) for g, _ in entries}), 16)
+        self.assertEqual(len(entries), 48)
+        self.assertEqual(len({render(g) for g, _ in entries}), 18)
         self.assertEqual(len({(g["distro"], tuple(g["devices"])) for g, _ in entries}), 8)
 
     @patch("build.assets.install")

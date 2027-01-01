@@ -6,7 +6,7 @@ RockChip,LuCI-25.12,533e6fcff429,80_mount_root,原样保留,80_mount_root,LF摘�
 RockChip,LuCI-25.12,533e6fcff429,Dockerfile,机制替代,tools/build.py,有差异或拆分,旧工作流容器缓存改用 Linux 持久工作区，与固件内 Docker 软件包分开,2024-04-19,6f25b34db0bc,.github/workflows/build-compose_self.yml
 RockChip,LuCI-25.12,533e6fcff429,LICENSE,原样保留,licenses/RockChip,LF摘要相同,保留原授权文本,2024-03-27,3972dc9744f6,README.md
 RockChip,LuCI-25.12,533e6fcff429,README.md,部分迁移,README.md|docs/README.md,有差异或拆分,重写入口和审计说明。旧教程和图示留在原仓,2024-04-22,fdfb49da9f67,
-RockChip,LuCI-25.12,533e6fcff429,configs/lede/full.config,待复核,,未纳入,旧工作流可选配置。新 lite、common、docker 是装包策略，不是此配置的等效替换,2026-10-21,44884a700704,.github/workflows/openwrt-rockchip-docker.yml|.github/workflows/openwrt-rockchip.yml
+RockChip,LuCI-25.12,533e6fcff429,configs/lede/full.config,待复核,,未纳入,旧工作流可选配置。现行 lite / full 与独立 Docker 选项不能等效还原旧配置,2026-10-21,44884a700704,.github/workflows/openwrt-rockchip-docker.yml|.github/workflows/openwrt-rockchip.yml
 RockChip,LuCI-25.12,533e6fcff429,configs/lede/full_old.config,Actions 归档,,未纳入,不在工作流输入选项。full.config 仍有入口，不能一并判废,2026-10-21,642b50fd6838,
 RockChip,LuCI-25.12,533e6fcff429,configs/lede/lite.config,等效精简,config/lede-rockchip.config,删去 6 个被覆盖或无效的选择,保留最终生效的 SSR Plus Rust 客户端、服务端与 Xray，完整解析结果复核见 kconfig-matrix.csv,2026-10-21,4ea8a3a2cbfd,
 RockChip,LuCI-25.12,533e6fcff429,configs/lede/merge_config.py,Actions 归档,,未纳入,依赖缺失的 empty.config，非当前生成入口,2024-12-12,8b88ac1ed2ed,
@@ -46,7 +46,7 @@ RockChip,immortal,e085183d706c,Dockerfile,机制替代,tools/build.py,有差异�
 RockChip,immortal,e085183d706c,LICENSE,原样保留,licenses/RockChip,LF摘要相同,保留原授权文本,2024-03-27,3972dc9744f6,README.md
 RockChip,immortal,e085183d706c,README.md,部分迁移,README.md|docs/README.md,有差异或拆分,重写入口和审计说明。旧教程和图示留在原仓,2025-08-26,8c1531eb4b63,
 RockChip,immortal,e085183d706c,configs/immortal/immortal.config,等效精简,config/immortal-rockchip.config,删去 6 个被覆盖或无效的选择,保留最终生效的 SSR Plus Rust 客户端、服务端与 Xray，完整解析结果复核见 kconfig-matrix.csv,2026-11-27,caaceebc9dff,.github/workflows/build-compose_self.yml|sort_config.sh
-RockChip,immortal,e085183d706c,configs/immortal/merged.config,待复核,,未纳入,旧工作流可选配置。新 lite、common、docker 是装包策略，不是此配置的等效替换,2026-10-21,adf51925c9d9,.github/workflows/build-compose_self.yml|sort_config.sh
+RockChip,immortal,e085183d706c,configs/immortal/merged.config,待复核,,未纳入,旧工作流可选配置。现行 lite / full 与独立 Docker 选项不能等效还原旧配置,2026-10-21,adf51925c9d9,.github/workflows/build-compose_self.yml|sort_config.sh
 RockChip,immortal,e085183d706c,configs/immortal/nginx.config,等效保留,configs/immortal/nginx.config,有差异或拆分,两线共用，仅空白行整理,2025-10-02,9d79ccf2a109,scripts/immortal.sh
 RockChip,immortal,e085183d706c,configs/immortal/wwan.config,Actions 归档,,未纳入,39 项全为取消选择，工作流未加载,2025-10-22,879cf7beb87c,
 RockChip,immortal,e085183d706c,configs/lede/full.config,跨分支留档,,未纳入,Immortal 发布入口不选此组。与 LuCI-25.12 同名文件分别核对，不互相覆盖,2026-10-21,e41f126e4cc1,
@@ -87,8 +87,8 @@ x86,immortal,1e12a50cb37e,COPYING,原样保留,licenses/x86,LF摘要相同,保�
 x86,immortal,1e12a50cb37e,Dockerfile,机制替代,tools/build.py,有差异或拆分,旧工作流容器缓存改用 Linux 持久工作区，与固件内 Docker 软件包分开,2023-02-10,6f25b34db0bc,.github/workflows/build-compose_self.yml
 x86,immortal,1e12a50cb37e,README.md,部分迁移,README.md|docs/README.md,有差异或拆分,重写入口和审计说明。旧教程和图示留在原仓,2025-09-01,a4c81ca088ce,
 x86,immortal,1e12a50cb37e,configs/immortal/immortal.config,等效精简,config/immortal-x86.config,删去 6 个被覆盖或无效的选择,保留最终生效的 SSR Plus Rust 客户端、服务端与 Xray，完整解析结果复核见 kconfig-matrix.csv,2026-10-21,b983f86a1363,.github/workflows/build-compose_self_locally.yml|sort_config.sh
-x86,immortal,1e12a50cb37e,configs/immortal/lite.config,待复核,,未纳入,旧工作流可选配置。新 lite、common、docker 是装包策略，不是此配置的等效替换,2026-10-19,ae82aaf8d5fc,
-x86,immortal,1e12a50cb37e,configs/immortal/merged.config,待复核,,未纳入,旧工作流可选配置。新 lite、common、docker 是装包策略，不是此配置的等效替换,2026-10-21,cf61f796f430,.github/workflows/build-compose_self_locally.yml|sort_config.sh
+x86,immortal,1e12a50cb37e,configs/immortal/lite.config,待复核,,未纳入,旧工作流可选配置。现行 lite / full 与独立 Docker 选项不能等效还原旧配置,2026-10-19,ae82aaf8d5fc,
+x86,immortal,1e12a50cb37e,configs/immortal/merged.config,待复核,,未纳入,旧工作流可选配置。现行 lite / full 与独立 Docker 选项不能等效还原旧配置,2026-10-21,cf61f796f430,.github/workflows/build-compose_self_locally.yml|sort_config.sh
 x86,immortal,1e12a50cb37e,configs/immortal/nginx.config,等效保留,configs/immortal/nginx.config,有差异或拆分,两线共用，仅空白行整理,2025-09-01,9d79ccf2a109,scripts/immortal.sh
 x86,immortal,1e12a50cb37e,configs/lean/docker.config,跨分支留档,,未纳入,x86 immortal 主入口不选此组。实验种子另取 LuCI-24.10，不能等同,2026-10-19,760443c2c2b8,
 x86,immortal,1e12a50cb37e,configs/lean/merged.config,跨分支留档,,未纳入,x86 immortal 主入口不选此组。实验种子另取 LuCI-24.10，不能等同,2026-10-19,cc3e4101eb99,

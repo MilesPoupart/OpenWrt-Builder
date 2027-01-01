@@ -2,11 +2,11 @@
 
 单个 main 分支管理两套源码和三台设备。这里是合并验证仓，原仓继续承担正式发布。历史差异、上游清单、发布频率与迁移依据见 [审计快照](docs/README.md)。快照描述旧仓和当时的提案，当前命令以本页为准。
 
-|默认组合|版本|首次启动 LAN 目标|根分区 MiB|
-|---|---|---|---|
-|LEDE · R2S|lite|192.168.2.1|1100|
-|ImmortalWrt · R5C|docker|192.168.3.1|1200|
-|ImmortalWrt · x86-64|docker|192.168.4.1|1680|
+|默认组合|插件档位|Docker|首次启动 LAN 目标|根分区 MiB|
+|---|---|---|---|---|
+|LEDE · R2S|lite|关|192.168.2.1|1100|
+|ImmortalWrt · R5C|full|开|192.168.3.1|1200|
+|ImmortalWrt · x86-64|full|开|192.168.4.1|1680|
 
 详见[两仓逐文件迁移核对](docs/file-mapping.md)、[Kconfig 修复和验证](docs/kconfig-fix.md)及[首轮记录](docs/verification.md)。
 
@@ -31,19 +31,20 @@ python3 tools/build.py prepare --scope custom --custom immortal/x86 --preset var
 
 `prepare` 联网检出锁定提交，应用适配及临时修复，生成 feeds 索引并运行 make defconfig。每次创建独立 check 目录，结束后可按输出路径检查。它不会创建可复用的编译池。
 
-以下命令需要足够空间。首次可只验证 x86，三个版本共用一次工具链和软件包编译。
+以下命令需要足够空间。首次可只验证 x86，四种组合共用一次工具链和软件包编译。
 
 ```sh
-python3 tools/build.py pool --scope custom --custom immortal/x86 --preset variants --mode clean
-python3 tools/build.py image --scope custom --custom immortal/x86 --preset common
+python3 tools/build.py pool --scope custom --custom immortal/x86 --preset variants --docker both --mode clean
+python3 tools/build.py image --scope custom --custom immortal/x86 --preset lite --docker disabled
 python3 tools/build.py all --scope primary --preset variants --mode incremental --jobs 12
 ```
 
 </details>
 
 - `primary` 选表中三条线。`lede-all`、`immortal-all` 各选三台，`r2s-compare` 对照两套 R2S，`all` 覆盖六种组合。`custom` 传入逗号分隔的发行版/设备对。表外三组为实验目标。
-- `published` 按表选版，实验目标默认 common。`variants` 同时请求 lite、common、docker。common 从完整清单移除 Docker 组，lite 再去掉指定 NAS 包。为兼容历史命名，LEDE R2S lite 保留原 NAS 和语言，common 仅保留简中翻译。具体列表见 [目标定义](profiles/targets.json)。
-- 按发行版和目标架构分池。两台 Rockchip 同时选择时使用多设备配置，`--split` 强制独立。跨发行版、跨架构、不同设备集合均不共享二进制包。`image` 需要同设备集合和相容的成功池，可用 variants 池单独出 common 或 lite。
+- 插件只分 `lite` 和 `full`。`published` 根据上表选择档位，实验组合默认 lite。`variants` 同时选择两档。见[插件依据与实测](docs/plugin-tiers.md)。
+- Docker 独立于档位。`auto` 仅为 ImmortalWrt R5C 与 x86 开启，`enabled` 全开，`disabled` 全关，`both` 每个档位都输出带和不带 Docker 的镜像。含 Docker 的文件名追加 -docker。选择 all 范围、variants 和 both 生成 24 种组合，按四组串行处理。
+- 按发行版和目标架构分池。两台 Rockchip 同时选择时使用多设备配置，`--split` 强制独立。跨发行版、跨架构、不同设备集合均不共享二进制包。`image` 需要同设备集合和相容的成功池，可用 variants + both 池单独出任一组合。
 - `incremental` 在输入指纹一致且关键产物校验通过后重用编译树。缺失则新建。`clean` 新建独立编译树，保留下载镜像和旧池。`image` 不接受 clean。失败的增量任务不标记为成功。不会自动删除旧目录。
 - 默认工作区 `~/owrt-build`，用 `OWRT_WORK` 设置原生 Linux 目录。WSL 同时检查虚拟盘和宿主卷，默认 `OWRT_HOST_DRIVE=/mnt/d`，请按 VHDX 所在卷设置。新池至少 110 GiB，已建池编译 25 GiB，验证和制镜像 15 GiB。这些是每组启动门槛，多组保留的空间会累加。
 - [GitHub Actions](.github/workflows/build.yml) 默认只规划。main 上的真实构建使用带 12900F 标签的持久 Linux x64 runner，按组串行。再次单独制镜像需要相同工作区。通过校验的组上传独立 artifact，保留 7 天。不会发布 Release 或刷机。

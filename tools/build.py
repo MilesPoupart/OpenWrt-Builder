@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from plan import ROOT, DATA, SCOPES, PRESETS, plan, render, symbols, packages
+from plan import ROOT, DATA, SCOPES, PRESETS, DOCKER_MODES, plan, render, symbols, packages
 import sources
 import assets
 import verify_config
@@ -128,7 +128,8 @@ def check_config(g, tree):
 def check_symbols(g, c):
     required=["USE_APK","IB","IB_STANDALONE","TARGET_ROOTFS_EXT4FS","TARGET_ROOTFS_SQUASHFS",
               "PACKAGE_luci-app-openclash","PACKAGE_smartdns","PACKAGE_zsh"]
-    if any(i["version"]=="docker" for i in g["images"]):
+    required.extend("PACKAGE_"+pkg for item in g["images"] for pkg in item["required"])
+    if any(i["docker"] for i in g["images"]):
         required.extend(["PACKAGE_dockerd","PACKAGE_docker-compose"])
     if len(g["devices"])>1:
         required.extend(["TARGET_MULTI_PROFILE","TARGET_PER_DEVICE_ROOTFS"])
@@ -218,8 +219,8 @@ def image(g, item, tree, files, out):
     args=[p for p in chosen if p not in ("kernel","base-files","libc")]
     args+=sorted(set(d["drivers"])-names)
     args+=["-"+p for p in sorted(set(item["omit"]) | (names-set(chosen)))]
-    must=set(d["drivers"])|{"luci-app-openclash","smartdns","firewall4","zsh"}
-    if item["version"]=="docker":
+    must=set(item["required"])|set(d["drivers"])|{"luci-app-openclash","smartdns","firewall4","zsh"}
+    if item["docker"]:
         must.update(["docker","dockerd","containerd","runc","docker-compose","luci-app-dockerman"])
     capacity(tree,15)
     with tempfile.TemporaryDirectory(dir=tree.parent) as tmp:
@@ -243,8 +244,7 @@ def image(g, item, tree, files, out):
             raise ValueError(f"Unexpected image contents: {expected_names ^ actual}")
         missing=(must|set(chosen))-actual
         forbidden=actual & set(item["omit"])
-        if item["zh_only"]:
-            forbidden.update(p for p in actual if p.startswith("luci-i18n-") and not p.endswith("-zh-cn"))
+        forbidden.update(actual - set(packages(item,actual)))
         if missing or forbidden:
             raise ValueError(f"Missing {missing}, forbidden {forbidden}")
         shutil.copy2(manifest,out/"installed.manifest")
@@ -285,7 +285,7 @@ def verify_group(g, work):
             seen={}
             for item in g["images"]:
                 pair=g["distro"]+"/"+item["device"]
-                single=plan("custom",item["version"],pair)[0]
+                single=plan("custom",item["version"],pair,docker="enabled" if item["docker"] else "disabled")[0]
                 seed=render(single)
                 if seed not in seen:
                     seen[seed]=replay(single,tree,None,root)
@@ -307,6 +307,17 @@ def verify_group(g, work):
                   f"Dependency warnings: {report.get('dependency_warnings',0)}.",file=f)
 
 
+def check_supersets(g, out):
+    for device in g["devices"]:
+        sets={(i["version"],i["docker"]):inventory(out/i["name"]/"installed.manifest")
+              for i in g["images"] if i["device"]==device}
+        for enabled in (False, True):
+            lite=sets.get(("lite",enabled))
+            full=sets.get(("full",enabled))
+            if lite is not None and full is not None and not lite <= full:
+                raise ValueError(f"{device} missing from full: {lite - full}")
+
+
 def execute(g,a,work):
     if a.stage=="verify":
         return verify_group(g,work)
@@ -322,9 +333,13 @@ def execute(g,a,work):
     group.mkdir(exist_ok=True)
     ref=group/(key+".json")
     if a.stage=="image" and not ref.exists():
-        larger=dict(g,images=[*g["images"],{"version":"docker"}])
-        key=fingerprint(larger)
-        ref=group/(key+".json")
+        pairs=",".join(g["distro"]+"/"+d for d in g["devices"])
+        for preset,mode in (("variants",a.docker),(a.preset,"both"),("variants","both")):
+            larger=plan("custom",preset,pairs,docker=mode)[0]
+            key=fingerprint(larger)
+            ref=group/(key+".json")
+            if ref.exists():
+                break
     if a.mode=="clean" or not ref.exists():
         if a.stage=="image":
             raise SystemExit("No compatible successful pool")
@@ -361,6 +376,7 @@ def execute(g,a,work):
         folder=out/item["name"]
         folder.mkdir()
         image(g,item,tree,outputs(g,tree),folder)
+    check_supersets(g, out)
     (out/"complete.json").write_text(json.dumps({"key":key,"group":g},indent=2))
     artifact_path(out)
     print("Verified:",out)
@@ -370,6 +386,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("stage",choices=["plan","config","prepare","verify","pool","image","all"],nargs="?",default="plan")
     p.add_argument("--scope",choices=SCOPES,default="primary")
+    p.add_argument("--docker",choices=DOCKER_MODES,default="auto")
     p.add_argument("--preset",choices=PRESETS,default="published")
     p.add_argument("--custom",default="")
     p.add_argument("--mode",choices=["incremental","clean"],default="incremental")
@@ -377,7 +394,7 @@ def main():
     p.add_argument("--group")
     p.add_argument("--jobs",type=int,default=12)
     a=p.parse_args()
-    groups=plan(a.scope,a.preset,a.custom,a.split)
+    groups=plan(a.scope,a.preset,a.custom,a.split,a.docker)
     if a.group:
         groups=[g for g in groups if g["id"]==a.group]
     if not groups or a.jobs<1 or (a.stage=="image" and a.mode=="clean"):

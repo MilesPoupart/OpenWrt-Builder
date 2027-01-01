@@ -47,16 +47,16 @@ const changes=[{"group":"lede-rockchip","device":"r2s","file":"full.config","ext
 const items=[
 {id:"lede-full",label:"LEDE · Rockchip",short:"full.config",rev:"533e6fc",path:"LuCI-25.12 / configs/lede/full.config",title:"还需要独立的 LEDE 全功能版吗？",
  facts:["旧 full 的根分区为 1600 MiB，常用 R2S 为 1100 MiB。回放后多选了 66 个内核模块，以及 Samba4、Rclone、NFS、SQM 等应用。","旧文件对 PassWall 的 Rust 客户端同时写了开启和关闭。回放结果为关闭。若要沿用常用版的开启设置，请写在备注里。"],
- choices:[["archive","只保留现有版本","保留常用 R2S 配置与现有 Docker 选项，不再新增 full。"],["features","只迁移需要的功能","在备注中写下必需的应用或驱动，作为可选功能。"],["separate","增加独立 full 版本","额外维护分区、驱动和插件组合，编译占用可能增加。"]]},
+ choices:[["archive","只保留现有版本","保留常用 R2S 配置与现有 Docker 选项，不照搬旧 full 配置。"],["features","只迁移需要的功能","在备注中写下必需的应用或驱动，作为可选功能。"],["separate","将旧功能纳入 full","额外维护分区、驱动和插件组合，编译占用可能增加。"]]},
 {id:"rockchip-merged",label:"Immortal · Rockchip",short:"merged.config",rev:"e085183",path:"immortal / configs/immortal/merged.config",title:"R5C 还需要旧 merged 的扩展功能吗？",
  facts:["旧 merged 使用 1300 MiB 根分区，现有 R5C 使用 1200 MiB。旧配置多选了 79 个内核模块，还包括 HomeProxy、Samba4、uStreamer 和文件管理。","它不再选中 Nikki、OLED 和两个 USB 串口模块。迁移单项功能可以保留现有 R5C 的选择。"],
- choices:[["archive","沿用常用 R5C 版本","不增加 merged，保留现有 Nikki 与 OLED 配置。"],["features","补充指定插件或驱动","保留常用版本，再按备注加入需要的扩展。"],["separate","保留独立 merged 版本","单独验证扩展硬件和插件组合，不替换默认版本。"]]},
+ choices:[["archive","沿用常用 R5C 版本","不增加 merged，保留现有 Nikki 与 OLED 配置。"],["features","补充指定插件或驱动","保留常用版本，再按备注加入需要的扩展。"],["separate","将 merged 整合进 full","在 full 中验证扩展硬件和插件组合。"]]},
 {id:"x86-merged",label:"Immortal · x86",short:"merged.config",rev:"1e12a50",path:"immortal / configs/immortal/merged.config",title:"x86 是否要兼容更多机型？",
  facts:["旧 merged 比常用配置多选了 135 个内核模块，包括额外网卡、声卡和无线驱动。根分区反而从 1680 MiB 减到 1600 MiB。","它少了 TaskPlan 和 kmod-r8168，可能影响使用这款网卡的设备。保留广泛驱动会增加编译和镜像占用。"],
- choices:[["archive","只支持现有机型","沿用现有网卡和设备驱动，不迁移 merged。"],["features","按具体硬件补驱动","在备注里填写机型或网卡型号，优先按设备加入。"],["separate","保留广泛兼容版","维护独立驱动组合，重新核算分区，避免直接套用历史容量。"]]},
+ choices:[["archive","只支持现有机型","沿用现有网卡和设备驱动，不迁移 merged。"],["features","按具体硬件补驱动","在备注里填写机型或网卡型号，优先按设备加入。"],["separate","为 full 补齐兼容驱动","调整驱动组合，重新核算分区，避免直接套用历史容量。"]]},
 {id:"x86-lite",label:"Immortal · x86",short:"lite.config",rev:"1e12a50",path:"immortal / configs/immortal/lite.config",title:"x86 的精简版需要独立配置吗？",
- facts:["新 lite 复用包池，制镜像时排除 Docker 和指定 NAS 组件。旧 lite 使用 1200 MiB 分区，比常用种子少选 27 个 LuCI 应用和 84 个内核模块，新增 IRQBalance。写入的 TurboACC 没有生效。","保留旧版意图时将过滤错误架构的选项，分区大小以实际装包验证为准。"],
- choices:[["archive","沿用新 lite","维持同一包池按需装包，不再维护旧 lite。"],["features","进一步精简新 lite","在备注中列出还想去掉或留下的组件。"],["separate","另做小容量版本","以 1200 MiB 为目标，单独验证驱动和必需应用。"]]}
+ facts:["新 lite 复用包池，制镜像时精简扩展组件。Docker 两档都可单独选。旧 lite 使用 1200 MiB 分区，比常用种子少选 27 个 LuCI 应用和 84 个内核模块，新增 IRQBalance。写入的 TurboACC 没有生效。","保留旧版意图时将过滤错误架构的选项，分区大小以实际装包验证为准。"],
+ choices:[["archive","沿用新 lite","维持同一包池按需装包，不再维护旧 lite。"],["features","进一步精简新 lite","在备注中列出还想去掉或留下的组件。"],["separate","缩小 lite 分区","以 1200 MiB 为目标，单独验证驱动和必需应用。"]]}
 ];
 const $=id=>document.getElementById(id), schema="owrt-review-533e6fc-e085183-1e12a50-v1";
 let answers=items.map(()=>({choice:"",note:""})),at=0;

@@ -13,12 +13,13 @@ from verify_config import resolve, compare
 
 def cases(group):
     for split in (False, True):
-        for preset in ("lite", "common", "docker", "variants"):
-            for g in plan("all", preset, split=split):
-                if g["distro"] + "-" + g["board"] != group:
-                    continue
-                if not split or g["board"] == "rockchip":
-                    yield g, preset
+        for mode in ("disabled", "enabled"):
+            for preset in ("lite", "full", "variants"):
+                for g in plan("all", preset, split=split, docker=mode):
+                    if g["distro"] + "-" + g["board"] != group:
+                        continue
+                    if not split or g["board"] == "rockchip":
+                        yield g, preset+"-"+mode
 
 
 def replay(g, tree, top, tmp):

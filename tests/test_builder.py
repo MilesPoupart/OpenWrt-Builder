@@ -20,10 +20,10 @@ class Builder(unittest.TestCase):
         for scope, expected in {"primary":3,"lede-all":2,"immortal-all":2,"r2s-compare":2,"all":4}.items():
             self.assertEqual(len(plan(scope)),expected)
         groups=plan("all","variants")
-        self.assertEqual(len({i["name"] for g in groups for i in g["images"]}),18)
+        self.assertEqual(len({i["name"] for g in groups for i in g["images"]}),12)
         self.assertEqual(len(plan("all",split=True)),6)
         self.assertEqual([g["images"][0]["name"] for g in plan()],
-                         ["lede-r2s-lite","immortal-r5c-docker","immortal-x86-docker"])
+                         ["lede-r2s-lite","immortal-r5c-full-docker","immortal-x86-full-docker"])
         for g in groups:
             config=symbols(render(g))
             self.assertEqual(config["IB_STANDALONE"],"y")
@@ -49,10 +49,32 @@ class Builder(unittest.TestCase):
                 inventory(manifest)
 
     def test_pool(self):
-        for g in plan("all","common"):
-            superset=dict(g,images=[*g["images"],{"version":"docker"}])
-            full=next(x for x in plan("all","variants") if x["id"]==g["id"])
-            self.assertEqual(fingerprint(superset),fingerprint(full))
+        for g in plan("all","variants",docker="both"):
+            full=next(x for x in plan("all","full",docker="enabled") if x["id"]==g["id"])
+            self.assertEqual(fingerprint(g),fingerprint(full))
+
+    def test_docker_independent(self):
+        from build import check_supersets
+        groups=plan("all","variants",docker="both")
+        self.assertEqual(len({i["name"] for g in groups for i in g["images"]}),24)
+        for g in groups:
+            for i in g["images"]:
+                self.assertEqual("dockerd" in i["omit"],not i["docker"])
+                self.assertEqual("qbittorrent" in i["omit"],i["version"]=="lite")
+                self.assertFalse(set(i["required"]) & set(i["omit"]))
+                self.assertIn("luci-app-easytier",i["required"])
+        with tempfile.TemporaryDirectory() as tmp:
+            g=groups[0]
+            for i in g["images"]:
+                folder=Path(tmp)/i["name"]
+                folder.mkdir()
+                (folder/"installed.manifest").write_text("kernel - 1\na - 1\n")
+            check_supersets(g,Path(tmp))
+            (Path(tmp)/g["images"][0]["name"]/"installed.manifest").write_text("kernel - 1\nb - 1\n")
+            with self.assertRaisesRegex(ValueError,"missing from full"):
+                check_supersets(g,Path(tmp))
+        with self.assertRaises(ValueError):
+            plan(docker="invalid")
 
     def test_reject(self):
         for spec in ("", "lede/unknown", "lede/r2s,lede/r2s","$(false)"):
@@ -64,8 +86,12 @@ class Builder(unittest.TestCase):
     def test_manifest(self):
         with (ROOT/"docs/manifest.csv").open(encoding="utf-8-sig") as f:
             names={r["name"] for r in csv.DictReader(f) if r["x86"]}
-        images=plan("custom","variants","immortal/x86")[0]["images"]
-        self.assertEqual([len(packages(i,names)) for i in images],[1019,1039,1046])
+        images=plan("custom","variants","immortal/x86",docker="both")[0]["images"]
+        self.assertEqual([len(packages(i,names)) for i in images],[934,941,1039,1046])
+        lite, lite_docker, full, full_docker = [set(packages(i,names)) for i in images]
+        self.assertTrue(lite < full and lite_docker < full_docker)
+        self.assertTrue(lite < lite_docker and full < full_docker)
+        self.assertEqual(lite_docker-lite,full_docker-full)
         self.assertTrue(all("kmod-igc" in packages(i,names) for i in images))
 
     def test_pin(self):

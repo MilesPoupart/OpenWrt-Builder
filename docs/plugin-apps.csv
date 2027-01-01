@@ -1,0 +1,91 @@
+﻿LuCI,lede-rockchip,immortal-rockchip,lede-x86,immortal-x86
+luci-app-adbyby-plus,lite + full,-,-,-
+luci-app-adguardhome,full,full,full,full
+luci-app-airplay2,-,-,full,full
+luci-app-aliyundrive-webdav,full,full,full,full
+luci-app-aria2,full,full,full,full
+luci-app-arpbind,lite + full,lite + full,lite + full,lite + full
+luci-app-autoreboot,lite + full,lite + full,lite + full,lite + full
+luci-app-bandix,lite + full,lite + full,lite + full,lite + full
+luci-app-cifs-mount,-,-,full,full
+luci-app-commands,lite + full,lite + full,lite + full,lite + full
+luci-app-cpufreq,lite + full,lite + full,-,-
+luci-app-ddns,lite + full,lite + full,lite + full,lite + full
+luci-app-ddnsto,lite + full,lite + full,lite + full,lite + full
+luci-app-design-config,lite + full,lite + full,lite + full,lite + full
+luci-app-diskman,lite + full,lite + full,lite + full,lite + full
+luci-app-dufs,lite + full,lite + full,lite + full,lite + full
+luci-app-easytier,lite + full,lite + full,lite + full,lite + full
+luci-app-eqos,lite + full,lite + full,lite + full,lite + full
+luci-app-filebrowser,-,-,lite + full,lite + full
+luci-app-filemanager,-,-,lite + full,lite + full
+luci-app-filetransfer,lite + full,-,lite + full,-
+luci-app-firewall,lite + full,lite + full,lite + full,lite + full
+luci-app-frpc,-,-,full,full
+luci-app-frps,-,-,full,full
+luci-app-guest-wifi,-,-,-,lite + full
+luci-app-hd-idle,-,-,lite + full,lite + full
+luci-app-homeproxy,-,-,-,full
+luci-app-ipsec-server,lite + full,lite + full,lite + full,lite + full
+luci-app-irqbalance,lite + full,lite + full,-,-
+luci-app-kodexplorer,full,full,full,full
+luci-app-linkease,-,-,full,full
+luci-app-lucky,-,-,full,full
+luci-app-minidlna,full,full,full,full
+luci-app-mosdns,full,full,full,full
+luci-app-music-remote-center,-,-,full,full
+luci-app-mwan3,-,-,lite + full,-
+luci-app-netdata,full,full,full,full
+luci-app-netspeedtest,lite + full,lite + full,lite + full,lite + full
+luci-app-nfs,-,-,full,full
+luci-app-nikki,-,full,-,full
+luci-app-nlbwmon,-,-,lite + full,-
+luci-app-nps,-,-,-,full
+luci-app-oaf,lite + full,-,lite + full,-
+luci-app-oled,-,lite + full,-,-
+luci-app-onliner,lite + full,lite + full,lite + full,lite + full
+luci-app-openclash,lite + full,lite + full,lite + full,lite + full
+luci-app-openlist2,full,full,full,full
+luci-app-openvpn-server,-,-,lite + full,lite + full
+luci-app-oui,lite + full,-,lite + full,-
+luci-app-package-manager,lite + full,lite + full,lite + full,lite + full
+luci-app-passwall,full,full,full,full
+luci-app-passwall2,full,full,full,full
+luci-app-poweroffdevice,lite + full,lite + full,lite + full,lite + full
+luci-app-pptp-server,lite + full,lite + full,lite + full,lite + full
+luci-app-ps3netsrv,-,-,full,full
+luci-app-qbittorrent,full,full,full,full
+luci-app-quickfile,lite + full,lite + full,lite + full,lite + full
+luci-app-ramfree,lite + full,lite + full,lite + full,lite + full
+luci-app-rclone,-,-,full,full
+luci-app-samba4,-,-,full,full
+luci-app-smartdns,lite + full,lite + full,lite + full,lite + full
+luci-app-socat,lite + full,lite + full,lite + full,lite + full
+luci-app-softethervpn,-,-,full,full
+luci-app-sqm,-,-,lite + full,lite + full
+luci-app-ssr-mudb-server,-,-,-,full
+luci-app-ssr-plus,full,full,full,full
+luci-app-store,-,lite + full,-,lite + full
+luci-app-taskplan,-,lite + full,lite + full,lite + full
+luci-app-tinyproxy,full,full,full,full
+luci-app-transmission,-,-,full,full
+luci-app-ttyd,lite + full,lite + full,lite + full,lite + full
+luci-app-udpxy,full,full,full,full
+luci-app-uhttpd,-,-,-,lite + full
+luci-app-unblockneteasemusic,-,-,-,full
+luci-app-upnp,lite + full,lite + full,lite + full,lite + full
+luci-app-usb-printer,lite + full,lite + full,lite + full,lite + full
+luci-app-ustreamer,-,-,full,full
+luci-app-vlmcsd,full,-,full,full
+luci-app-vsftpd,lite + full,-,lite + full,-
+luci-app-vssr,full,-,-,-
+luci-app-watchcat-plus,lite + full,lite + full,lite + full,lite + full
+luci-app-wechatpush,lite + full,lite + full,lite + full,lite + full
+luci-app-wifischedule,-,-,-,lite + full
+luci-app-wireguard,lite + full,-,lite + full,-
+luci-app-wol,lite + full,lite + full,lite + full,lite + full
+luci-app-wolplus,lite + full,lite + full,lite + full,lite + full
+luci-app-wrtbwmon,lite + full,lite + full,lite + full,lite + full
+luci-app-xlnetacc,full,full,-,full
+luci-app-zerotier,lite + full,lite + full,lite + full,lite + full
+luci-app-dockerman,Docker,Docker,Docker,Docker
