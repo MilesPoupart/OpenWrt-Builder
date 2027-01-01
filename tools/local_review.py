@@ -19,6 +19,14 @@ def generate():
     catalogue = json.loads(page.split("const catalogue=", 1)[1].split(";\n", 1)[0])
     if not usage.keys() <= catalogue.keys() or any(len(row) != 3 for row in usage.values()):
         raise ValueError("Refresh the plugin catalogue before importing device evidence")
+    # A disabled default or installation alone does not demonstrate use.
+    evidence = {name for name, row in usage.items()
+                if name != "dockerman" and any(v not in {"—", "仅确认安装", ""} for v in row)}
+    rules = json.loads((DOCS.parent / "profiles/targets.json").read_text(encoding="utf8"))
+    missing = evidence - set(rules["base_apps"])
+    missing.update(k for k in evidence if catalogue[k][2] != ["两档"] * 4)
+    if missing:
+        raise ValueError("Used plugins missing from lite: " + ", ".join(sorted(missing)))
     marker = "const usage=null;"
     if page.count(marker) != 1:
         raise ValueError("Expected one local data placeholder")

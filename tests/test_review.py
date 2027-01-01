@@ -27,6 +27,9 @@ class OfflineReview(unittest.TestCase):
         self.assertEqual({k: v[2] for k, v in apps.items()}, expected)
         self.assertTrue(all(category and desc for category, desc, _ in apps.values()))
         self.assertIn(f"查看 {len(apps)} 项插件", html)
+        rules = json.loads((DOCS.parent / "profiles/targets.json").read_text(encoding="utf8"))
+        for app in rules["base_apps"]:
+            self.assertEqual(apps[app][2], ["两档"] * 4, app)
         self.assertIsNone(data("usage"))
         self.assertEqual(data("reasons"), [])
         self.assertNotIn("配置+进程", html)

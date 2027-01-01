@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-from plan import plan, packages
+from plan import DATA, plan, packages
 
 
 def only(pattern):
@@ -32,6 +32,9 @@ def main(work):
     subprocess.run([*cmd, "--initdb"], check=True, stdout=subprocess.DEVNULL)
     for entry in plan("custom","variants","immortal/x86",docker="both")[0]["images"]:
         name = entry["name"]
+        missing = sorted((set(entry["required"]) | set(DATA["required_backends"])) - baseline.keys())
+        if missing:
+            print(name, "Historical subset only. Missing required packages:", ", ".join(missing))
         omit = set(baseline) - set(packages(entry,baseline))
         requested = set(packages(entry,baseline)) - {"kernel","libc","base-files"}
         result = subprocess.run([*cmd, "--simulate", *sorted(requested), *pins],

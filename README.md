@@ -46,7 +46,7 @@ python3 tools/build.py all --scope primary --preset variants --mode incremental 
 </details>
 
 - `primary` 选表中三条线。`lede-all`、`immortal-all` 各选三台，`r2s-compare` 对照两套 R2S，`all` 覆盖六种组合。`custom` 传入逗号分隔的发行版/设备对。表外三组为实验目标。
-- 插件只分 `lite` 和 `full`。`published` 根据上表选择档位，实验组合默认 lite。`variants` 同时选择两档。见[插件依据与实测](docs/plugin-tiers.md)。
+- 任一实机已配置或在用的插件纳入全部设备的 lite，full 继承 lite。Docker 仍独立选择。插件只分 `lite` 和 `full`。`published` 根据上表选择档位，实验组合默认 lite。`variants` 同时选择两档。见[插件依据与实测](docs/plugin-tiers.md)。
 - Docker 独立于档位。`auto` 仅为 ImmortalWrt R5C 与 x86 开启，`enabled` 全开，`disabled` 全关，`both` 每个档位都输出带和不带 Docker 的镜像。含 Docker 的文件名追加 -docker。选择 all 范围、variants 和 both 生成 24 种组合，按四组串行处理。
 - 按发行版和目标架构分池。两台 Rockchip 同时选择时使用多设备配置，`--split` 强制独立。跨发行版、跨架构、不同设备集合均不共享二进制包。`image` 需要同设备集合和相容的成功池，可用 variants + both 池单独出任一组合。
 - `incremental` 在输入指纹一致且关键产物校验通过后重用编译树。缺失则新建。`clean` 新建独立编译树，保留下载镜像和旧池。`image` 不接受 clean。失败的增量任务不标记为成功。不会自动删除旧目录。

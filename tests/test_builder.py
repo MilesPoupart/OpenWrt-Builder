@@ -32,6 +32,20 @@ class Builder(unittest.TestCase):
                     self.assertEqual(config["TARGET_DEVICE_rockchip_armv8_DEVICE_friendlyarm_nanopi-"+d],"y")
             self.assertEqual(len(fingerprint(g)),64)
 
+    def test_lite_union(self):
+        from plan import DATA
+        required = {"luci-app-"+a for a in DATA["base_apps"]} | set(DATA["base_packages"])
+        self.assertTrue({"luci-app-"+a for a in (
+            "cifs-mount frpc frps irqbalance linkease lucky netdata nfs oaf openlist2 "
+            "samba4 vlmcsd vsftpd wrtbwmon").split()} <= required)
+        for g in plan("all","variants",docker="both",split=True):
+            for image in g["images"]:
+                self.assertTrue(required <= set(image["required"]))
+                self.assertTrue(required <= set(packages(image,required)))
+                self.assertNotIn("luci-app-dockerman",required)
+            config = symbols(render(g))
+            self.assertTrue(all(config.get("PACKAGE_"+p)=="y" for p in required))
+
     def test_shared_manifest(self):
         from build import outputs, inventory
         with tempfile.TemporaryDirectory() as d:
@@ -87,7 +101,7 @@ class Builder(unittest.TestCase):
         with (ROOT/"docs/manifest.csv").open(encoding="utf-8-sig") as f:
             names={r["name"] for r in csv.DictReader(f) if r["x86"]}
         images=plan("custom","variants","immortal/x86",docker="both")[0]["images"]
-        self.assertEqual([len(packages(i,names)) for i in images],[934,941,1039,1046])
+        self.assertEqual([len(packages(i,names)) for i in images],[966,973,1039,1046])
         lite, lite_docker, full, full_docker = [set(packages(i,names)) for i in images]
         self.assertTrue(lite < full and lite_docker < full_docker)
         self.assertTrue(lite < lite_docker and full < full_docker)

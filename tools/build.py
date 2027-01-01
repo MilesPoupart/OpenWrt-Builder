@@ -128,6 +128,7 @@ def check_config(g, tree):
 def check_symbols(g, c):
     required=["USE_APK","IB","IB_STANDALONE","TARGET_ROOTFS_EXT4FS","TARGET_ROOTFS_SQUASHFS",
               "PACKAGE_luci-app-openclash","PACKAGE_smartdns","PACKAGE_zsh"]
+    required.extend("PACKAGE_"+pkg for pkg in DATA["required_backends"])
     required.extend("PACKAGE_"+pkg for item in g["images"] for pkg in item["required"])
     if any(i["docker"] for i in g["images"]):
         required.extend(["PACKAGE_dockerd","PACKAGE_docker-compose"])
@@ -219,7 +220,7 @@ def image(g, item, tree, files, out):
     args=[p for p in chosen if p not in ("kernel","base-files","libc")]
     args+=sorted(set(d["drivers"])-names)
     args+=["-"+p for p in sorted(set(item["omit"]) | (names-set(chosen)))]
-    must=set(item["required"])|set(d["drivers"])|{"luci-app-openclash","smartdns","firewall4","zsh"}
+    must=set(item["required"])|set(DATA["required_backends"])|set(d["drivers"])|{"luci-app-openclash","smartdns","firewall4","zsh"}
     if item["docker"]:
         must.update(["docker","dockerd","containerd","runc","docker-compose","luci-app-dockerman"])
     capacity(tree,15)

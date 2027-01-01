@@ -52,7 +52,7 @@ def plan(scope="primary", preset="published", custom="", split=False, docker="au
                 group["images"].append(dict(name=name, device=device, version=version,
                     docker=enabled, experimental=pair not in DATA["primary"],
                     omit=omit + ([] if enabled else DATA["docker"]),
-                    required=["luci-app-"+a for a in required]))
+                    required=DATA["base_packages"] + ["luci-app-"+a for a in required]))
     return list(groups.values())
 
 

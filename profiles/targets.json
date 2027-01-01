@@ -8,25 +8,37 @@
     "r5c": {"target":"rockchip/armv8","profile":"friendlyarm_nanopi-r5c","host":"MagicWrt","ip":"192.168.3.1","size":1200,"drivers":["kmod-r8125"]},
     "x86": {"target":"x86/64","profile":"generic","host":"MilesWrt","ip":"192.168.4.1","size":1680,"drivers":["kmod-igc","kmod-e1000e"]}
   },
-  "overrides": {
-    "lede/r5c":{"drivers":["kmod-r8125-rss"]},
-    "lede/x86":{"drivers":["kmod-igc"]},
-    "immortal/r2s":{"size":1200}
-  },
+  "overrides": {"lede/r5c":{"drivers":["kmod-r8125-rss"]},"lede/x86":{"drivers":["kmod-igc"]},"immortal/r2s":{"size":1200}},
   "primary": {"lede/r2s":"lite","immortal/r5c":"full","immortal/x86":"full"},
   "versions": ["lite","full"],
-  "base_apps": ["firewall","package-manager","arpbind","ddns","ddnsto","easytier","openclash","quickfile","smartdns","socat","ttyd","watchcat-plus","wechatpush","zerotier"],
+  "base_apps": [
+    "firewall","package-manager","arpbind","ddns","ddnsto","easytier","openclash",
+    "quickfile","smartdns","socat","ttyd","watchcat-plus","wechatpush","zerotier",
+    "cifs-mount","frpc","frps","irqbalance","linkease","lucky","netdata",
+    "nfs","oaf","openlist2","samba4","vlmcsd","vsftpd","wrtbwmon"
+  ],
   "x86_base_apps": ["bandix","dufs","filemanager","netspeedtest","onliner","poweroffdevice","ramfree","taskplan","wolplus"],
   "docker_default": ["immortal/r5c","immortal/x86"],
   "docker": ["docker","docker-compose","dockerd","containerd","runc","luci-lib-docker","luci-app-dockerman"],
-  "full_apps": ["openlist2","netdata"],
-  "x86_full_apps": ["cifs-mount","frpc","frps","lucky","samba4","vlmcsd","linkease","aliyundrive-webdav","aria2","kodexplorer","qbittorrent","rclone","transmission","nfs","airplay2","ustreamer","udpxy","tinyproxy"],
-  "extra_full_apps": ["adguardhome","homeproxy","mosdns","nikki","passwall","passwall2","ssr-plus","vssr","nps","ssr-mudb-server","unblockneteasemusic","xlnetacc","minidlna","ps3netsrv","softethervpn","music-remote-center"],
+  "full_apps": [],
+  "x86_full_apps": [
+    "aliyundrive-webdav","aria2","kodexplorer","qbittorrent","rclone","transmission","airplay2",
+    "ustreamer","udpxy","tinyproxy"
+  ],
+  "extra_full_apps": [
+    "adguardhome","homeproxy","mosdns","nikki","passwall","passwall2","ssr-plus",
+    "vssr","nps","ssr-mudb-server","unblockneteasemusic","xlnetacc","minidlna","ps3netsrv",
+    "softethervpn","music-remote-center"
+  ],
   "full_packages": [
-    "openlist2","netdata","qbittorrent","rclone","rclone-config","rclone-ng","rclone-webui-react",
-    "linkease","linkease-common-bin","luci-lib-linkeasefile","aliyundrive-webdav","adguardhome","aria2","aria2-openssl","ariang","ariang-nginx","webui-aria2",
-    "transmission-cli","transmission-daemon","transmission-remote","transmission-web-control",
-    "frpc","frps","lucky","samba4-server","samba4-utils","vlmcsd","mosdns","minidlna","ps3netsrv","tinyproxy","udpxy","ustreamer",
-    "nfs-kernel-server","nfs-kernel-server-utils","shairport-sync-openssl","softethervpn5-bridge","softethervpn5-client","softethervpn5-server","softethervpn5-libs"
+    "qbittorrent","rclone","rclone-config","rclone-ng","rclone-webui-react","aliyundrive-webdav","adguardhome",
+    "aria2","aria2-openssl","ariang","ariang-nginx","webui-aria2","transmission-cli","transmission-daemon",
+    "transmission-remote","transmission-web-control","mosdns","minidlna","ps3netsrv","tinyproxy","udpxy",
+    "ustreamer","shairport-sync-openssl","softethervpn5-bridge","softethervpn5-client","softethervpn5-server","softethervpn5-libs"
+  ],
+  "base_packages": ["nlbwmon","luci-theme-argon"],
+  "required_backends": [
+    "kmod-fs-cifs","samba4-server","vsftpd","nfs-kernel-server","frpc","frps","openlist2",
+    "netdata","lucky","linkease","kmod-oaf","irqbalance","vlmcsd"
   ]
 }
