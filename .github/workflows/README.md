@@ -21,6 +21,7 @@
 - **scope** 决定设备范围。`primary` 使用下表，`lede-all` 和 `immortal-all` 各选三台，`r2s-compare` 选两套 R2S，`all` 选全部六组。`custom` 允许在同名输入框中填写逗号分隔的组合，例如 `lede/r2s,immortal/r5c,immortal/x86`。
 - **preset** 决定插件。`published` 采用下表的默认档位，表外实验组合默认 lite。`lite`、`full` 各选一档，`variants` 同时生成两档。具体内容见[固件版本说明](../../README.md)。
 - **docker** 独立于插件档位。`auto` 仅为 ImmortalWrt R5C 和 x86 开启，`enabled` 全开，`disabled` 全关，`both` 为每档生成带和不带 Docker 的版本。
+- **publish** 默认勾选。仅 `all` 和 `image` 会发布固件。测试新配置时可取消勾选，先从 Artifacts 下载验证。
 - **split** 控制 Rockchip 设备是否分开编译。默认同一源码下的 R2S 与 R5C 共用包池，分别生成根文件系统。勾选后两台单独编译。不同源码和架构始终分开。
 
 | 默认组合 | 插件 | Docker | 根分区大小 |
@@ -49,17 +50,38 @@
 
 ## Runner 与空间
 
-计划在 GitHub 托管的 Ubuntu 24.04 上运行。其余阶段还需要持久化的 Linux x64 自托管 runner，标签为 `self-hosted`、`Linux`、`X64`、`12900F`。准备好 OpenWrt 编译依赖、Python 3.10+、rsync、Ruby 和 YAML。工作流仅支持手动触发，实际构建限定在 `main`。请将公开仓库的自托管环境与个人文件、凭据隔离。
+计划检查和 Release 发布在 GitHub 托管的 Ubuntu 24.04 上运行，只有发布任务有写入权限。其余阶段还需要持久化的 Linux x64 自托管 runner，标签为 `self-hosted`、`Linux`、`X64`、`12900F`。准备好 OpenWrt 编译依赖、Python 3.10+、rsync、Ruby 和 YAML。工作流仅支持手动触发，实际构建限定在 `main`。请将公开仓库的自托管环境与个人文件、凭据隔离。
 
 默认工作区为 `~/owrt-build`，可通过 `OWRT_WORK` 指定原生 Linux 目录。WSL 同时检查虚拟盘和宿主卷，`OWRT_HOST_DRIVE` 默认为 `/mnt/d`，应指向 VHDX 所在卷。
 
 新建包池前至少需要 110 GiB 可用空间，已有池编译前需要 25 GiB，验证和制镜像前需要 15 GiB。以上是每组启动门槛。选择 `all + variants + both` 时，默认按四个源码与架构组串行处理 24 种组合，多组保留的编译树会累积占用空间。
 
-## 获取结果
+## 发布和修改固件
 
-每组产物保留 7 天。打开对应的运行记录，在 **Artifacts** 下载。镜像目录包含 `installed.manifest`、`profile.json`、`config.buildinfo` 和 `sha256sums`，组目录包含 `complete.json`。工作流不会自动发布 Release 或刷写设备。
+每次运行按启动时的北京时间归入 `YYYY-MM-DD`。全部构建组成功后，`publish` 串行更新[当天的 Release](https://github.com/MilesPoupart/OpenWrt-Builder/releases)。首次发布先建草稿。每种组合保留 ext4 和 SquashFS 各一份，上传并核对两份的 SHA256 后，更新下载表，再删除该组合的旧镜像。其他组合和手动附件保留。请勿将手动附件命名成自动生成的镜像名。
+
+- **修改说明**。在 Releases 点击编辑，手写内容放在 `<!-- builder:begin -->` 之前或 `<!-- builder:end -->` 之后。表格、登录提示和校验值由 [release.py](../../tools/release.py) 生成，下次发布时会重写标记内的内容。
+- **替换当天某一档**。重新运行，选 `scope=custom`，明确指定源码和设备、`preset` 和 `docker`。只重新制镜像用 `image`，更新源码和软件包用 `all + incremental`。例如 `immortal/x86 + full + enabled` 只更新带 Docker 的 P2 full。新一天启动的工作流会新建当天记录。跨日重跑仍归原日期，较早的运行不能覆盖较新的完整组合。
+- **查看构建细节**。点表格中的构建记录，在 Artifacts 下载 `firmware-组名-运行编号`。保留期为 7 天，内含安装清单、配置、日志和校验文件。发布要求仓库允许编辑已发布的 Release。
+
+## 失败后如何重跑
+
+优先在原运行页面点 **Re-run jobs → Re-run failed jobs**。需要应用新提交或新参数时，另开一次运行。
+
+| 失败位置 | 重试时复用的内容 |
+| --- | --- |
+| 拉源码和下载 | Git、预置资源和 make download 最多尝试三次。准备源码失败时重新准备，保留下载缓存 |
+| 编译中断 | 同一运行、同一持久化工作区内，继续已准备的编译树，交给 make 判断剩余目标。即使原来选 clean，重跑也先找断点 |
+| 制镜像或上传 Artifact | 校验已生成的镜像对，重做缺失或损坏的组合。整组完整时直接上传 |
+| 发布或清理旧镜像 | 只重跑托管的 publish，重新下载本次 Artifacts，跳过已上传且校验一致的镜像。上传中断可能在 Assets 暂留部分新文件，下载请以表格为准 |
+
+工作区被清除或断点被同组后续运行替换后，可能需要重新编译。Artifacts 过期后可用兼容包池重新运行 `image`。编译中断的目录不能直接用于制镜像。
 
 ## 维护资料
+
+- [编译配置](../../config/)只存 Kconfig。运行时文件和长期定制放在 [data](../../data/)，例如 ImmortalWrt 的 nginx 配置。
+- [软件源清单](../../profiles/sources/)先加载 common，再加载对应源码的差异。每行依次是目标路径、仓库及可选分支、可选子目录。`-` 表示移除重复软件包。由 [customize.py](../../tools/customize.py) 统一处理。
+- LEDE 的 [ext4 只读根分区修复](../../patches/workarounds/ext4.py)在还原配置前检查挂载状态。上游原生支持后可删除该文件及 `patches/workarounds/lede.sh` 的调用。
 
 - 只有确认新版引入故障且旧版可用时，才在 `patches/workarounds/rollback.json` 添加临时回退。按 `git` 下的仓库键填写 `commit`，或按 `assets` 下的资源名填写 `url` 和 `sha256`。每项必填故障原因 `reason` 和撤销条件 `remove_when`。上游修复后删除对应项，清空时删除文件。
 - [长期 OpenClash 策略](../../data/openclash/policy.rb)随固件安装。[临时兼容补丁](../../patches/workarounds/)由构建脚本逐项调用。更新上游版本后，先在新工作区验证，再撤下已失效的补丁及调用。

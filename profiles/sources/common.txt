@@ -1,0 +1,119 @@
+# destination   repository[@branch]   [subdirectory]
+# A dash removes a duplicate feed package before indexing.
+customfeeds/luci/applications/luci-app-aliyundrive-webdav  -
+customfeeds/luci/applications/luci-app-argon-config  -
+customfeeds/luci/applications/luci-app-design-config  -
+customfeeds/luci/applications/luci-app-diskman  -
+customfeeds/luci/applications/luci-app-easytier  -
+customfeeds/luci/applications/luci-app-ipsec-server  -
+customfeeds/luci/applications/luci-app-kodexplorer  -
+customfeeds/luci/applications/luci-app-lucky  -
+customfeeds/luci/applications/luci-app-mosdns  -
+customfeeds/luci/applications/luci-app-netdata  -
+customfeeds/luci/applications/luci-app-netspeedtest  -
+customfeeds/luci/applications/luci-app-openappfilter  -
+customfeeds/luci/applications/luci-app-openclash  -
+customfeeds/luci/applications/luci-app-openlist  -
+customfeeds/luci/applications/luci-app-openvpn-server  -
+customfeeds/luci/applications/luci-app-passwall  -
+customfeeds/luci/applications/luci-app-passwall2  -
+customfeeds/luci/applications/luci-app-qbittorrent  -
+customfeeds/luci/applications/luci-app-quickfile  -
+customfeeds/luci/applications/luci-app-ramfree  -
+customfeeds/luci/applications/luci-app-socat  -
+customfeeds/luci/applications/luci-app-taskplan  -
+customfeeds/luci/applications/luci-app-watchcat-plus  -
+customfeeds/luci/applications/luci-app-wolplus  -
+customfeeds/luci/applications/luci-app-zerotier  -
+customfeeds/luci/themes/luci-theme-argon  -
+customfeeds/luci/themes/luci-theme-design  -
+customfeeds/packages/libs/rblibtorrent  -
+customfeeds/packages/multimedia/aliyundrive-webdav  -
+customfeeds/packages/net/chinadns-ng  -
+customfeeds/packages/net/dns2socks  -
+customfeeds/packages/net/easytier  -
+customfeeds/packages/net/geoview  -
+customfeeds/packages/net/homebox  -
+customfeeds/packages/net/hysteria  -
+customfeeds/packages/net/ipt2socks  -
+customfeeds/packages/net/lucky  -
+customfeeds/packages/net/microsocks  -
+customfeeds/packages/net/mosdns  -
+customfeeds/packages/net/naiveproxy  -
+customfeeds/packages/net/ookla-speedtest  -
+customfeeds/packages/net/open-app-filter  -
+customfeeds/packages/net/openlist  -
+customfeeds/packages/net/qBittorrent  -
+customfeeds/packages/net/shadow-tls  -
+customfeeds/packages/net/shadowsocks-libev  -
+customfeeds/packages/net/shadowsocks-rust  -
+customfeeds/packages/net/shadowsocksr-libev  -
+customfeeds/packages/net/simple-obfs  -
+customfeeds/packages/net/sing-box  -
+customfeeds/packages/net/tcping  -
+customfeeds/packages/net/trojan-plus  -
+customfeeds/packages/net/tuic-client  -
+customfeeds/packages/net/v2ray-geodata  -
+customfeeds/packages/net/v2ray-plugin  -
+customfeeds/packages/net/xray-core  -
+customfeeds/packages/net/xray-plugin  -
+customfeeds/packages/utils/quickfile  -
+customfeeds/packages/utils/ramfree  -
+customfeeds/packages/utils/v2dat  -
+customfeeds/luci/applications/luci-app-ustreamer  immortalwrt/luci@master applications/luci-app-ustreamer
+customfeeds/luci/applications/luci-app-wireguard  MilesPoupart/luci@master applications/luci-app-wireguard
+customfeeds/packages/lang/golang  sbwml/packages_lang_golang
+customfeeds/packages/net/smartdns  MilesPoupart/openwrt-smartdns
+customfeeds/packages/net/zerotier  sbwml/feeds_packages_net_zerotier
+customfeeds/packages/utils/containerd  sbwml/packages_utils_containerd
+customfeeds/packages/utils/docker  sbwml/packages_utils_docker
+customfeeds/packages/utils/dockerd  sbwml/packages_utils_dockerd
+customfeeds/packages/utils/runc  sbwml/packages_utils_runc
+package/community/OpenAppFilter  destan19/OpenAppFilter
+package/community/aliyundrive-webdav  messense/aliyundrive-webdav openwrt/aliyundrive-webdav
+package/community/ddnsto  linkease/nas-packages network/services/ddnsto
+package/community/helloworld  fw876/helloworld
+package/community/istore  linkease/istore
+package/community/linkease  linkease/nas-packages network/services/linkease
+package/community/linkease-common-bin  linkease/nas-packages network/services/linkease-common-bin
+package/community/luci-app-aliyundrive-webdav  messense/aliyundrive-webdav openwrt/luci-app-aliyundrive-webdav
+package/community/luci-app-bandix  timsaya/luci-app-bandix
+package/community/luci-app-ddnsto  linkease/nas-packages-luci luci/luci-app-ddnsto
+package/community/luci-app-design-config  0x676e67/luci-app-design-config
+package/community/luci-app-diskman  sbwml/luci-app-diskman
+package/community/luci-app-easytier  EasyTier/luci-app-easytier
+package/community/luci-app-ipsec-server  Lienol/openwrt-package@main luci-app-ipsec-server
+package/community/luci-app-irqbalance  QiuSimons/OpenWrt-Add legacy/luci-app-irqbalance
+package/community/luci-app-kodexplorer  Lienol/openwrt-package@main luci-app-kodexplorer
+package/community/luci-app-linkease  linkease/nas-packages-luci luci/luci-app-linkease
+package/community/luci-app-lucky  gdy666/luci-app-lucky
+package/community/luci-app-mosdns  sbwml/luci-app-mosdns
+package/community/luci-app-netdata  MilesPoupart/luci-app-netdata
+package/community/luci-app-oled  NateLol/luci-app-oled
+package/community/luci-app-onliner  rufengsuixing/luci-app-onliner
+package/community/luci-app-openclash  vernesong/OpenClash luci-app-openclash
+package/community/luci-app-openlist2  sbwml/luci-app-openlist2
+package/community/luci-app-openvpn-server  Lienol/openwrt-package@main luci-app-openvpn-server
+package/community/luci-app-poweroffdevice  sirpdboy/luci-app-poweroffdevice
+package/community/luci-app-pptp-server  Lienol/openwrt-package@main luci-app-pptp-server
+package/community/luci-app-qbittorrent  sbwml/luci-app-qbittorrent
+package/community/luci-app-quickfile  sbwml/luci-app-quickfile
+package/community/luci-app-ramfree  sbwml/luci-app-ramfree
+package/community/luci-app-socat  sbwml/openwrt_pkgs luci-app-socat
+package/community/luci-app-ssr-mudb-server  Lienol/openwrt-package@main luci-app-ssr-mudb-server
+package/community/luci-app-taskplan  sirpdboy/luci-app-taskplan
+package/community/luci-app-watchcat-plus  0x676e67/luci-app-watchcat-plus
+package/community/luci-app-wechatpush  tty228/luci-app-wechatpush
+package/community/luci-app-wolplus  sundaqiang/openwrt-packages luci-app-wolplus
+package/community/luci-app-wrtbwmon  brvphoenix/luci-app-wrtbwmon luci-app-wrtbwmon
+package/community/luci-app-zerotier  sbwml/openwrt_pkgs luci-app-zerotier
+package/community/luci-lib-linkeasefile  linkease/nas-packages-luci luci/luci-lib-linkeasefile
+package/community/luci-theme-argon  jerrykuku/luci-theme-argon
+package/community/luci-theme-design  0x676e67/luci-theme-design
+package/community/netspeedtest  sirpdboy/netspeedtest
+package/community/openwrt-bandix  timsaya/openwrt-bandix
+package/community/openwrt-passwall  Openwrt-Passwall/openwrt-passwall
+package/community/openwrt-passwall-packages  Openwrt-Passwall/openwrt-passwall-packages
+package/community/openwrt-passwall2  Openwrt-Passwall/openwrt-passwall2
+package/community/openwrt-subconverter  tindy2013/openwrt-subconverter
+package/community/wrtbwmon  brvphoenix/wrtbwmon wrtbwmon

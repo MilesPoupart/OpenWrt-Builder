@@ -39,10 +39,12 @@ OpenWrt Builder 合并了 [OpenWrt_RockChip](https://github.com/MilesPoupart/Ope
 
 ## 下载与识别镜像
 
-新仓验证期间，可从原仓下载已发布的 [R2S / R5C 固件](https://github.com/MilesPoupart/OpenWrt_RockChip/releases) 和 [x86-64 固件](https://github.com/MilesPoupart/OpenWRT_x86_x64/releases)。旧版的插件与登录信息以对应发布说明为准。
+打开 [Releases](https://github.com/MilesPoupart/OpenWrt-Builder/releases)，按设备、源码、插件档位和 Docker 选项找到对应的一行。点击 ext4 或 SquashFS 列的链接下载。刷写前请备份配置，并在发布说明里展开 SHA256 校验值核对文件。
 
-新仓生成镜像后，可在 [GitHub Actions](https://github.com/MilesPoupart/OpenWrt-Builder/actions/workflows/build.yml) 的成功运行记录中打开 **Artifacts**，选择以 `all-` 或 `image-` 开头的压缩包。解压后按设备和版本选择镜像，刷写前请备份配置并核对 `sha256sums`。
+同一天的固件合并在一条发布记录中。同一组合再次发布后，表格会指向新的镜像。当天没更新的机型可在更早的发布记录中查找。
 
-例如，`immortal-x86-full-docker-squashfs-combined-efi.img.gz` 是 P2 的 ImmortalWrt full 镜像，包含 Docker，使用 SquashFS 和 UEFI 启动。R2S 与 R5C 的镜像名分别含 `r2s` 和 `r5c`，刷写时请核对型号。
+例如，`immortal-x86-full-docker-r123456-squashfs-combined-efi.img.gz` 适用于畅网 P2，采用 ImmortalWrt、full、Docker、SquashFS 和 UEFI 启动。`r123456` 代表构建记录编号。NanoPi 的镜像名包含 `r2s` 或 `r5c`，两款设备不能混刷。
+
+原仓历史固件可在 [R2S / R5C](https://github.com/MilesPoupart/OpenWrt_RockChip/releases) 和 [x86-64](https://github.com/MilesPoupart/OpenWRT_x86_x64/releases) 下载，插件和登录信息以当时的发布说明为准。
 
 [GitHub Actions 构建说明](.github/workflows/README.md)

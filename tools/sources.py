@@ -7,6 +7,9 @@ import os
 import re
 import subprocess
 import sys
+import time
+import http.client
+import urllib.error
 
 ROOT = Path(__file__).resolve().parents[1]
 ROLLBACK = ROOT / "patches/workarounds/rollback.json"
@@ -37,6 +40,19 @@ def remote(key):
     return "https://github.com/" + repo + ".git", ref
 
 
+def retry(operation):
+    for delay in (0,5,20):
+        if delay:
+            time.sleep(delay)
+        try:
+            return operation()
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, urllib.error.URLError,
+                TimeoutError, ConnectionError, http.client.IncompleteRead) as exc:
+            if delay==20 or (isinstance(exc, urllib.error.HTTPError) and exc.code in (400,401,404)):
+                raise
+            print("Retrying network operation:",exc,file=sys.stderr,flush=True)
+
+
 def fetch(key):
     import fcntl
     url, ref = remote(key)
@@ -50,8 +66,8 @@ def fetch(key):
                 subprocess.run(["git", "init", "--bare", "-q", cache], check=True)
             git = ["git", "-C", cache]
             dest = "refs/heads/source-" + name
-            subprocess.run(git + ["fetch", "-q", "--depth=1", "--no-tags", url,
-                                  "+" + ref + ":" + dest], check=True, timeout=300)
+            retry(lambda: subprocess.run(git + ["fetch", "-q", "--depth=1", "--no-tags", url,
+                                  "+" + ref + ":" + dest], check=True, timeout=300))
             sha = subprocess.check_output(git + ["rev-parse", dest+"^{commit}"], text=True).strip()
             current.write_text(sha)
         return cache, current.read_text()

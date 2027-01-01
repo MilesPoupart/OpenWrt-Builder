@@ -12,6 +12,8 @@ import sys
 import tempfile
 from plan import ROOT, DATA, SCOPES, PRESETS, DOCKER_MODES, plan, render, symbols, packages, requested_packages
 import sources
+import customize
+import resume
 import assets
 import verify_config
 
@@ -39,13 +41,14 @@ def fingerprint(g):
     distro = g["distro"]
     h.update(json.dumps(DATA["distros"][distro],sort_keys=True).encode())
     other = "immortal" if distro=="lede" else "lede"
-    skip = {ROOT/"tools/assets.py", sources.ROLLBACK, ROOT/f"scripts/{other}.sh",
+    skip = {ROOT/"tools/assets.py", sources.ROLLBACK, ROOT/"tools/release.py",
             ROOT/f"patches/workarounds/{other}.sh"}
     if distro!="lede":
-        skip.update((ROOT/"scripts/hook-feeds.sh",ROOT/"patches/workarounds/fix-python-package-compat.py"))
-    folders = ["tools","scripts","patches","data/openclash","configs/"+distro]
+        skip.update((ROOT/"patches/workarounds/ext4.py",ROOT/"patches/workarounds/fix-python-package-compat.py"))
+    folders = ["tools","scripts","patches","data/openclash","data/"+distro]
+    for section in ("common",distro):
+        h.update(digest(ROOT/"profiles/sources"/(section+".txt")).encode())
     if distro=="lede":
-        h.update(digest(ROOT/"80_mount_root").encode())
         if "r2s" in g["devices"]:
             folders.extend(f.relative_to(ROOT) for f in sorted((ROOT/"data").glob("patches-*")))
     h.update(digest(ROOT/"data"/("x86.jpg" if g["board"]=="x86" else "bg1.jpg")).encode())
@@ -86,7 +89,6 @@ def assemble(g, tree):
     def script(name):
         run(tree,"bash",ROOT/"scripts"/(name+".sh"))
     if distro=="lede":
-        script("hook-feeds")
         if "r2s" in g["devices"]:
             series = re.search(r"^KERNEL_PATCHVER\s*:?=\s*(\d+\.\d+)\s*$",
                                (target/"Makefile").read_text(),re.M)
@@ -102,7 +104,7 @@ def assemble(g, tree):
     (tree/"feeds").mkdir(exist_ok=True)
     for name in feeds:
         (tree/"feeds"/name).symlink_to(tree/"customfeeds"/name)
-    script(distro)
+    customize.customize(g,tree)
     run(tree,"bash",ROOT/"patches/workarounds"/(distro+".sh"))
     run(tree,sys.executable,ROOT/"patches/workarounds/tuic-client.py",tree)
     if distro=="lede":
@@ -458,6 +460,14 @@ def execute(g,a,work):
     group=work/g["id"]
     group.mkdir(exist_ok=True)
     ref=group/(key+".json")
+    run_id=resume.run_id()
+    if a.stage in ("all","image"):
+        out=resume.output(work,g["id"],key)
+        if (out/"complete.json").is_file() and all(
+                resume.valid(out/i["name"],i,digest) for i in g["images"]):
+            check_supersets(g,out)
+            artifact_path(out)
+            return
     if a.stage=="image" and not ref.exists():
         pairs=",".join(g["distro"]+"/"+d for d in g["devices"])
         for preset,mode in (("variants",a.docker),(a.preset,"both"),("variants","both")):
@@ -466,8 +476,21 @@ def execute(g,a,work):
             ref=group/(key+".json")
             if ref.exists():
                 break
-    compile_pool = a.mode=="clean" or not ref.exists()
-    if compile_pool:
+    pending=ref.with_suffix(".pending")
+    def belongs(file):
+        return bool(run_id and file.exists() and json.loads(file.read_text()).get("run")==run_id)
+    continuing = a.stage!="image" and belongs(pending)
+    completed = belongs(ref)
+    compile_pool = continuing or (a.mode=="clean" and not completed) or not ref.exists()
+    if continuing:
+        meta=json.loads(pending.read_text())
+        tree=Path(meta["path"]).resolve()
+        if group.resolve() not in tree.parents or meta["key"]!=key or tree.name!="openwrt":
+            raise ValueError("Invalid interrupted pool")
+        os.environ["TREE"]=str(tree)
+        check_config(g,tree)
+        print("Resuming interrupted make:",tree)
+    elif compile_pool:
         if a.stage=="image":
             raise SystemExit("No compatible successful pool")
         capacity(work,110)
@@ -484,7 +507,7 @@ def execute(g,a,work):
         check_config(g,tree)
         if any(digest(tree/f)!=h for f,h in meta["hashes"].items()):
             raise ValueError("Pool modified, use clean")
-        if a.stage!="image":
+        if a.stage!="image" and not completed:
             compile_pool = not sources.unchanged(meta.get("inputs"))
             if compile_pool:
                 capacity(work,25)
@@ -494,23 +517,29 @@ def execute(g,a,work):
     if compile_pool:
         capacity(work,25)
         meta["inputs"]=[json.loads(row) for row in (tree.parent/"inputs.jsonl").read_text().splitlines()]
-        run(tree,"make","download","-j8")
+        meta["run"]=run_id
+        resume.save(pending,meta)
+        sources.retry(lambda: run(tree,"make","download","-j8"))
         run(tree,"make","-j"+str(a.jobs),"world")
         run(tree,"make","diffconfig")
         check_config(g,tree)
         meta["hashes"]={str(f.relative_to(tree)):digest(f) for f in outputs(g,tree)}
-        temp=ref.with_suffix(".tmp")
-        temp.write_text(json.dumps(meta,indent=2))
-        temp.replace(ref)
+        resume.save(ref,meta)
+        pending.unlink(missing_ok=True)
     if a.stage=="pool":
         return
-    out=Path(tempfile.mkdtemp(prefix=g["id"]+"-"+key[:10]+"-",dir=work/"out"))
+    # A different workflow may have refreshed this pool between attempts.
+    pool=out/"pool.json"
+    identity={"key":key,"hashes":meta["hashes"]}
+    if pool.exists() and json.loads(pool.read_text())!=identity:
+        with tempfile.TemporaryDirectory(dir=out.parent) as old:
+            out.rename(Path(old)/"previous")
+            out.mkdir()
+    resume.save(pool,identity)
     for item in g["images"]:
-        folder=out/item["name"]
-        folder.mkdir()
-        image(g,item,tree,outputs(g,tree),folder)
+        resume.render(out,item,digest,lambda folder: image(g,item,tree,outputs(g,tree),folder))
     check_supersets(g, out)
-    (out/"complete.json").write_text(json.dumps({"key":key,"group":g},indent=2))
+    resume.save(out/"complete.json",{"key":key,"group":g})
     artifact_path(out)
     print("Verified:",out)
 

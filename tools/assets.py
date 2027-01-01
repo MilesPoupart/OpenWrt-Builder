@@ -23,6 +23,10 @@ def url_for(key):
 
 
 def asset(key):
+    return sources.retry(lambda: download(key))
+
+
+def download(key):
     url = url_for(key)
     path = Path(os.environ["RUN_CACHE"]) / Path(key).name
     if path.exists():

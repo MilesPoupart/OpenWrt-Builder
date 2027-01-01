@@ -31,6 +31,10 @@ on:
         type: choice
         options: [incremental, clean]
         default: incremental
+      publish:
+        description: "all / image 成功后更新当日 Release，取消勾选仅保存 Actions 产物"
+        type: boolean
+        default: true
       split:
         description: Build Rockchip devices separately
         type: boolean
@@ -103,8 +107,40 @@ jobs:
           steps.build.outputs.images != '' && !cancelled() &&
           (inputs.stage == 'verify' || (success() && inputs.stage != 'pool'))
         with:
-          name: ${{ inputs.stage }}-${{ matrix.group }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ inputs.stage == 'verify' && 'verify' || 'firmware' }}-${{ matrix.group }}-${{ github.run_id }}
+          overwrite: true
           path: ${{ steps.build.outputs.images }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  publish:
+    needs: [plan, build]
+    if: >-
+      success() && inputs.publish && github.ref == 'refs/heads/main' &&
+      (inputs.stage == 'all' || inputs.stage == 'image')
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: firmware-release
+      queue: max
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: firmware-*-${{ github.run_id }}
+          path: artifacts
+      - name: Update daily release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: |
+          for delay in 0 15 45; do
+            sleep "$delay"
+            if python3 tools/release.py; then exit 0; fi
+          done
+          exit 1

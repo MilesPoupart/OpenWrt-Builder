@@ -1,0 +1,125 @@
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch, Mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"tools"))
+sys.path.insert(0,str(ROOT/"patches/workarounds"))
+import build
+import customize
+import ext4
+import release
+import resume
+import sources
+
+
+def pair(name, run):
+    kind = "combined-efi" if "-x86-" in name else "sysupgrade"
+    return [dict(name=f"{name}-r{run}-{fs}-{kind}.img.gz",digest="sha256:"+"a"*64,
+                 size=100,state="uploaded",id=run*10+i) for i,fs in enumerate(release.PAIR)]
+
+
+class Release(unittest.TestCase):
+    def test_all_variants_and_manual_notes(self):
+        images = [i for g in build.plan("all","variants",docker="both") for i in g["images"]]
+        assets = [a for item in images for a in pair(item["name"],123)]
+        winners = release.inventory(assets)
+        self.assertEqual(len(winners),24)
+        text = release.notes("manual",assets,winners,"user/repo","2026-01-01")+"\nfooter"
+        self.assertEqual(text,release.notes(text,assets,winners,"user/repo","2026-01-01"))
+        self.assertEqual(text.count("/releases/download/"),48)
+        self.assertTrue(text.startswith("manual") and text.endswith("footer"))
+        with self.assertRaises(ValueError):
+            release.notes(text.replace(release.END,""),assets,winners,"repo","date")
+
+    def test_publish_retry_and_out_of_order(self):
+        key = "lede-r2s-lite"
+        old = pair(key,1)
+        extra = pair("immortal-x86-full-docker",1)
+        new = pair(key,2)
+        existing = old + extra + new[:1]
+        rel = dict(tag_name="2026-01-01",id=10,draft=False,body="manual")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(release.subprocess,"check_output",
+                return_value=json.dumps([[rel]])),patch.object(release,"api",return_value=rel) as api, \
+                patch.object(release,"current_assets",return_value=existing), \
+                patch.object(release.subprocess,"run") as upload,patch.object(release.os,"link"):
+            files = {key:{a["name"]:(Path(tmp)/"file",a["digest"]) for a in new}}
+            def send(run):
+                release.publish(rel["tag_name"],run,"u/r",files,"commit")
+            with self.assertRaises(ValueError):
+                send(2)
+            upload.assert_called_once()
+            api.assert_not_called()
+            existing.append(new[1])
+            send(2)
+            upload.assert_called_once()
+            calls = api.call_args_list
+            self.assertEqual(calls[1].args[1],"PATCH")
+            self.assertIn("immortal-x86-full-docker",calls[1].kwargs["body"])
+            self.assertEqual([c.args[0].split("/")[-1] for c in calls[2:]],["10","11"])
+            existing[:]=extra+new
+            api.reset_mock()
+            send(1)
+            self.assertIn("-r2-",api.call_args_list[1].kwargs["body"])
+            self.assertEqual(api.call_count,2)
+
+    def test_resume_and_integrity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            group = "lede-rockchip"
+            out = root/"firmware-lede-rockchip-5"
+            out.mkdir()
+            item = {"name":"lede-r2s-lite","device":"r2s"}
+            matrix = {"include":[dict(group=group,images=[item["name"]])]}
+            resume.save(out/"complete.json",{"group":{"id":group}})
+            def make(folder):
+                resume.save(folder/"profile.json",item)
+                for name in ["installed.manifest","config.buildinfo",
+                             "lede-r2s-lite-ext4-sysupgrade.img.gz","lede-r2s-lite-squashfs-sysupgrade.img.gz"]:
+                    (folder/name).write_text("ok")
+                (folder/"sha256sums").write_text("".join(build.digest(f)+"  "+f.name+"\n" for f in folder.iterdir()))
+            gen = Mock(side_effect=make)
+            resume.render(out,item,build.digest,gen)
+            resume.render(out,item,build.digest,gen)
+            gen.assert_called_once()
+            self.assertEqual(len(release.verified(root,matrix,5)[item["name"]]),2)
+            next(out.glob("*/*.img.gz")).write_text("damaged")
+            with self.assertRaises(ValueError):
+                release.verified(root,matrix,5)
+            resume.render(out,item,build.digest,gen)
+            self.assertEqual(gen.call_count,2)
+
+    def test_pending_make(self):
+        g = build.plan("primary")[0]
+        args = build.argparse.Namespace(stage="pool",mode="clean",jobs=1)
+        with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,GITHUB_RUN_ID="52"), \
+                patch.object(build,"capacity"),patch.object(build,"check_config"), \
+                patch.object(build,"prepare") as prep,patch.object(build,"outputs",return_value=[]), \
+                patch.object(build,"run",side_effect=[None,RuntimeError("world"),None,None,None]):
+            def prepare(group,tree):
+                tree.mkdir()
+                (tree.parent/"inputs.jsonl").write_text("")
+            prep.side_effect=prepare
+            with self.assertRaisesRegex(RuntimeError,"world"):
+                build.execute(g,args,Path(tmp).resolve())
+            build.execute(g,args,Path(tmp).resolve())
+            prep.assert_called_once()
+
+    def test_feed_layout_and_ext4(self):
+        for distro in ("lede","immortal"):
+            for board in ("rockchip","x86"):
+                entries = list(customize.entries(distro,board))
+                self.assertEqual(any("mudb-server" in e[0] for e in entries),board=="x86")
+                for _,repo,_ in entries:
+                    if repo!="-":
+                        sources.remote(repo)
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp)/"80_mount_root"
+            file.write_text("\t[ -f /sysupgrade.tgz -o -f /tmp/sysupgrade.tar ] && {\n")
+            ext4.apply(file)
+            ext4.apply(file)
+            self.assertEqual(file.read_text().count("remount,rw"),1)

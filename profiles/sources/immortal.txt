@@ -1,0 +1,12 @@
+# destination   repository[@branch]   [subdirectory]
+# A dash removes a duplicate feed package before indexing.
+customfeeds/luci/applications/luci-app-onliner  -
+customfeeds/luci/applications/luci-app-openlist2  -
+customfeeds/luci/applications/luci-app-smartdns  -
+customfeeds/luci/applications/luci-app-wechatpush  -
+customfeeds/packages/net/openlist2  -
+customfeeds/luci/applications/luci-app-dockerman  sbwml/luci-app-dockerman
+customfeeds/luci/applications/luci-app-filetransfer  MilesPoupart/luci@openwrt-25.12 applications/luci-app-filetransfer
+customfeeds/packages/lang/rust  sbwml/packages_lang_rust
+package/community/OpenWrt-nikki  nikkinikki-org/OpenWrt-nikki
+package/community/luci-app-smartdns  pymumu/luci-app-smartdns
