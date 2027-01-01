@@ -14,7 +14,7 @@ OpenWrt Builder 合并了 [OpenWrt_RockChip](https://github.com/MilesPoupart/Ope
 
 **管理地址由设备决定，初始密码由系统决定。** 例如，R2S 换用 ImmortalWrt 后仍访问 `192.168.2.1`，密码留空即可。R5C 或 P2 换用 LEDE 时，初始密码为 `password`。切换插件版本或 Docker 选项不影响登录信息。
 
-首次登录后请立即设置自己的管理员密码。保留配置升级时，优先使用原来的管理地址和密码。登录信息依据 [LEDE](https://github.com/coolsnowwolf/lede/tree/3ce767bad67e68b3cb3aa2f533212acceba614c9#readme)、[ImmortalWrt](https://github.com/MilesPoupart/immortalwrt/tree/2042dae9d56e17bb7dfe348f3c8b90f14fe55d98#readme) 和本仓的首次启动配置整理，尚待新镜像实机验证。
+首次登录后请立即设置自己的管理员密码。保留配置升级时，优先使用原来的管理地址和密码。登录信息依据 [LEDE](https://github.com/coolsnowwolf/lede#readme)、[ImmortalWrt](https://github.com/MilesPoupart/immortalwrt/tree/openwrt-25.12#readme) 和本仓的首次启动配置整理，尚待新镜像实机验证。
 
 ## lite 和 full 怎么选
 

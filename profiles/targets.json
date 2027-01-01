@@ -1,7 +1,7 @@
 {
   "distros": {
-    "lede": {"core":"coolsnowwolf/lede","packages":"MilesPoupart/packages","luci":"MilesPoupart/luci@openwrt-25.12","kernel":"6.18","manager":"apk"},
-    "immortal": {"core":"MilesPoupart/immortalwrt@openwrt-25.12","packages":"immortalwrt/packages@openwrt-25.12","luci":"immortalwrt/luci@openwrt-25.12","kernel":"6.12","manager":"apk"}
+    "lede": {"core":"coolsnowwolf/lede","packages":"MilesPoupart/packages","luci":"MilesPoupart/luci@openwrt-25.12","manager":"apk"},
+    "immortal": {"core":"MilesPoupart/immortalwrt@openwrt-25.12","packages":"immortalwrt/packages@openwrt-25.12","luci":"immortalwrt/luci@openwrt-25.12","manager":"apk"}
   },
   "devices": {
     "r2s": {"target":"rockchip/armv8","profile":"friendlyarm_nanopi-r2s","host":"HarmonyWrt","ip":"192.168.2.1","size":1100,"irqbalance":true,"drivers":["kmod-usb-net-rtl8152"]},

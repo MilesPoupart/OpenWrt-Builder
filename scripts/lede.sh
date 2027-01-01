@@ -35,7 +35,7 @@ pushd package/community
 
 fetch sbwml/luci-app-dockerman@openwrt-24.10 luci-app-dockerman
 
-# The pinned LEDE feeds already provide Nikki and its LuCI frontend.
+# The LEDE feeds already provide Nikki and its LuCI frontend.
 fetch linkease/istore istore
 if [[ $BOARD == x86 ]]; then
     github_partial_clone Lienol openwrt-package main luci-app-ssr-mudb-server luci-app-ssr-mudb-server
@@ -226,7 +226,7 @@ github_partial_clone sbwml openwrt_pkgs use_default_branch luci-app-zerotier luc
 sed -i 's|admin/services/zerotier|admin/vpn/zerotier|g' luci-app-zerotier/root/usr/share/luci/menu.d/luci-app-zerotier.json
 
 # Add luci-app-ustreamer
-# Keep the locked LEDE ustreamer recipe with kmod-video-core.
+# Keep the LEDE ustreamer recipe with kmod-video-core.
 rm -rf ../../customfeeds/luci/applications/luci-app-ustreamer
 github_partial_clone immortalwrt luci master applications/luci-app-ustreamer ../../customfeeds/luci/applications/luci-app-ustreamer
 

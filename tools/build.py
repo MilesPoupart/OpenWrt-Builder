@@ -34,11 +34,25 @@ def digest(file):
 
 def fingerprint(g):
     h = hashlib.sha256(render(g).encode())
-    for folder in ("tools","scripts","patches","locks","config","configs","profiles","data"):
+    # render() covers the selected seeds and package set. Other boards'
+    # settings and image-only downloads do not invalidate this pool.
+    distro = g["distro"]
+    h.update(json.dumps(DATA["distros"][distro],sort_keys=True).encode())
+    other = "immortal" if distro=="lede" else "lede"
+    skip = {ROOT/"tools/assets.py", sources.ROLLBACK, ROOT/f"scripts/{other}.sh",
+            ROOT/f"patches/workarounds/{other}.sh"}
+    if distro!="lede":
+        skip.update((ROOT/"scripts/hook-feeds.sh",ROOT/"patches/workarounds/fix-python-package-compat.py"))
+    folders = ["tools","scripts","patches","data/openclash","configs/"+distro]
+    if distro=="lede":
+        h.update(digest(ROOT/"80_mount_root").encode())
+        if "r2s" in g["devices"]:
+            folders.extend(f.relative_to(ROOT) for f in sorted((ROOT/"data").glob("patches-*")))
+    h.update(digest(ROOT/"data"/("x86.jpg" if g["board"]=="x86" else "bg1.jpg")).encode())
+    for folder in folders:
         for f in sorted((ROOT/folder).rglob("*")):
-            if f.is_file() and "__pycache__" not in f.parts:
-                h.update(str(f.relative_to(ROOT)).encode()+digest(f).encode())
-    h.update(digest(ROOT/"80_mount_root").encode())
+            if f not in skip and f.is_file() and "__pycache__" not in f.parts:
+                h.update(f.relative_to(ROOT).as_posix().encode()+digest(f).encode())
     h.update(json.dumps(sorted(g["devices"])).encode())
     return h.hexdigest()
 
@@ -56,15 +70,12 @@ def capacity(work, minimum):
         raise SystemExit("Insufficient free space. No cache was deleted.")
 
 
-def prepare(g, tree):
+def assemble(g, tree):
     distro, board = g["distro"],g["board"]
     spec = DATA["distros"][distro]
     os.environ.update(BOARD=board,BACKGROUND="x86.jpg" if board=="x86" else "bg1.jpg")
     sources.export(spec["core"],tree,core=True)
     target = tree/"target/linux"/board
-    recipe = (target/"Makefile").read_text()
-    if not re.search(r"^KERNEL_PATCHVER\s*:?=\s*"+re.escape(spec["kernel"])+r"\s*$",recipe,re.M):
-        raise ValueError("Unexpected kernel series. Review the lock.")
     feeds = {k:spec[k] for k in ("packages","luci")}
     if distro=="immortal":
         feeds.update({k:"openwrt/"+k+"@openwrt-25.12" for k in ("routing","telephony","video")})
@@ -77,8 +88,16 @@ def prepare(g, tree):
     if distro=="lede":
         script("hook-feeds")
         if "r2s" in g["devices"]:
-            for p in (ROOT/"data/patches-6.18").glob("*.patch"):
-                shutil.copy2(p,target/"patches-6.18"/p.name)
+            series = re.search(r"^KERNEL_PATCHVER\s*:?=\s*(\d+\.\d+)\s*$",
+                               (target/"Makefile").read_text(),re.M)
+            if not series:
+                raise ValueError("Cannot identify R2S kernel series")
+            folder = "patches-"+series[1]
+            patches = list((ROOT/"data"/folder).glob("*.patch"))
+            if not patches:
+                print("Skipping R2S CPU customization: no matching",folder,flush=True)
+            for p in patches:
+                shutil.copy2(p,target/folder/p.name)
     # Pre-link for legacy package replacements. Only index the final feeds.
     (tree/"feeds").mkdir(exist_ok=True)
     for name in feeds:
@@ -99,9 +118,47 @@ def prepare(g, tree):
     run(tree,sys.executable,ROOT/"patches/workarounds/kconfig.py",tree,distro,board)
     for name in feeds:
         (tree/"feeds"/name).unlink()
-    script("feeds_settings")
     script("preset-terminal-tools")
+
+
+def index_tree(g, tree):
+    run(tree,"bash",ROOT/"scripts/feeds_settings.sh")
     configure(g,tree)
+
+
+def prepare(g, tree):
+    assemble(g,tree)
+    index_tree(g,tree)
+
+
+def refresh(g, tree, ref):
+    # Apply customizations to pristine sources, never twice to the live pool.
+    if tree.name != "openwrt" or not tree.parent.name.startswith("pool-"):
+        raise ValueError("Invalid pool directory")
+    with tempfile.TemporaryDirectory(dir=tree.parent) as temp:
+        fresh = Path(temp)/"openwrt"
+        os.environ["TREE"] = str(fresh)
+        try:
+            assemble(g, fresh)
+        finally:
+            os.environ["TREE"] = str(tree)
+        # Only synchronize source paths. Keep timestamps on identical files
+        # and preserve build_dir, staging_dir, signing keys and downloads.
+        owned = (".git .github .gitignore .gitattributes LICENSES LICENSE COPYING doc README.md README_EN.md README_JA.md "
+                 "BSDmakefile Makefile Config.in rules.mk feeds.conf.default "
+                 "config include package scripts target toolchain tools customfeeds files feeds")
+        ref.unlink()
+        run(tree, "rsync", "-rlpc", "--delete",
+            *("--include=/"+name for name in owned.split()), "--exclude=/*",
+            str(fresh)+"/", str(tree)+"/")
+        (fresh.parent/"inputs.jsonl").replace(tree.parent/"inputs.jsonl")
+        if (tree/"tmp").is_dir():
+            (tree/"tmp").rename(Path(temp)/"old-index")
+        index_tree(g,tree)
+        dest = tree/"bin/targets"/g["board"]/g["sub"]
+        for pattern in ("*imagebuilder*.tar.*", "*.manifest"):
+            for old in dest.glob(pattern):
+                old.rename(Path(temp)/old.name)
 
 
 def configure(g,tree):
@@ -409,7 +466,8 @@ def execute(g,a,work):
             ref=group/(key+".json")
             if ref.exists():
                 break
-    if a.mode=="clean" or not ref.exists():
+    compile_pool = a.mode=="clean" or not ref.exists()
+    if compile_pool:
         if a.stage=="image":
             raise SystemExit("No compatible successful pool")
         capacity(work,110)
@@ -426,10 +484,16 @@ def execute(g,a,work):
         check_config(g,tree)
         if any(digest(tree/f)!=h for f,h in meta["hashes"].items()):
             raise ValueError("Pool modified, use clean")
-    if a.stage!="image":
+        if a.stage!="image":
+            compile_pool = not sources.unchanged(meta.get("inputs"))
+            if compile_pool:
+                capacity(work,25)
+                refresh(g,tree,ref)
+            else:
+                print("Upstream inputs unchanged. Reusing successful pool.")
+    if compile_pool:
         capacity(work,25)
-        if ref.exists() and a.mode=="incremental":
-            ref.unlink()  # interrupted jobs cannot be reused as complete
+        meta["inputs"]=[json.loads(row) for row in (tree.parent/"inputs.jsonl").read_text().splitlines()]
         run(tree,"make","download","-j8")
         run(tree,"make","-j"+str(a.jobs),"world")
         run(tree,"make","diffconfig")
@@ -487,8 +551,10 @@ def main():
         os.environ.update(GIT_TERMINAL_PROMPT="0",BUILDER=str(ROOT),MIRRORS=str(work/"mirrors"))
         for folder in ("mirrors","out"):
             (work/folder).mkdir(exist_ok=True)
-        for g in groups:
-            execute(g,a,work)
+        with tempfile.TemporaryDirectory(dir=work,prefix="run-") as cache:
+            os.environ["RUN_CACHE"]=cache
+            for g in groups:
+                execute(g,a,work)
 
 
 if __name__=="__main__":

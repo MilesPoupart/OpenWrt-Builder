@@ -11,7 +11,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
 from plan import ROOT, plan, render, symbols, packages
 from build import fingerprint
 from install_policy import install
-from sources import LOCK
+from sources import remote
 
 
 class Builder(unittest.TestCase):
@@ -182,13 +182,12 @@ class Builder(unittest.TestCase):
                     self.assertEqual(docker - base, set(DATA["docker"]))
                     self.assertFalse(docker & set(DATA["excluded_packages"]))
 
-    def test_pin(self):
-        for value in LOCK.values():
-            self.assertRegex(value,r"^[0-9a-f]{40}$")
-        for p in (ROOT/"scripts").glob("*.sh"):
-            for line in p.read_text(encoding="utf8").splitlines():
-                if line.startswith("fetch "):
-                    self.assertIn(line.split()[1],LOCK)
+    def test_upstream_branches(self):
+        self.assertEqual(remote("coolsnowwolf/lede")[1], "HEAD")
+        self.assertEqual(remote("immortalwrt/packages@openwrt-25.12")[1],
+                         "refs/heads/openwrt-25.12")
+        with self.assertRaises(ValueError):
+            remote("not-a-repository")
 
     def test_hook(self):
         with tempfile.TemporaryDirectory() as d:

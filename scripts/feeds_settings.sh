@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 source "$BUILDER/scripts/source.sh"
-# The lock already supplies all declared feeds. Never pull branch heads here.
+# Index the feeds already fetched and patched for this build.
 : > feeds.conf
 for d in "$TREE"/customfeeds/*; do
     [[ -d $d ]] || continue

@@ -1,27 +1,60 @@
-"""Download pinned non-package assets only when requested."""
+"""Get current upstream assets at image time. Share downloads across variants."""
 import hashlib
-import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import tarfile
 import urllib.request
+import sources
 
-LOCK = json.loads((Path(__file__).resolve().parents[1]/"locks/assets.json").read_text())
+
+def url_for(key):
+    if key in ("clash-arm64", "clash-amd64-v2"):
+        return ("https://raw.githubusercontent.com/vernesong/OpenClash/core/master/meta/"
+                "clash-linux-" + key[6:] + ".tar.gz")
+    if key in ("geoip.dat", "geosite.dat"):
+        return "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/" + key
+    if key in ("etc/init.d/fa-rk3328-pwmfan", "usr/bin/start-rk3328-pwm-fan.sh"):
+        return ("https://raw.githubusercontent.com/friendlyarm/friendlywrt/master-v19.07.1/"
+                "target/linux/rockchip-rk3328/base-files/" + key)
+    raise ValueError(key)
 
 
 def asset(key):
-    spec = LOCK[key]
-    path = Path(os.environ["MIRRORS"]) / spec["sha256"]
-    if not path.exists():
-        with urllib.request.urlopen(spec["url"],timeout=120) as resp, path.with_suffix(".tmp").open("wb") as f:
-            shutil.copyfileobj(resp,f)
-        if hashlib.sha256(path.with_suffix(".tmp").read_bytes()).hexdigest()!=spec["sha256"]:
-            raise ValueError("Changed download: "+key)
-        path.with_suffix(".tmp").replace(path)
-    if hashlib.sha256(path.read_bytes()).hexdigest()!=spec["sha256"]:
-        raise ValueError("Invalid cache: "+key)
+    url = url_for(key)
+    path = Path(os.environ["RUN_CACHE"]) / Path(key).name
+    if path.exists():
+        return path
+    override = sources.exception("assets", key)
+    expected = None
+    if override:
+        url, expected = override["url"], override["sha256"]
+        if not url.startswith("https://"):
+            raise ValueError("HTTPS required")
+        print("Temporary rollback:", key, override["reason"])
+    elif key.endswith(".dat"):
+        with urllib.request.urlopen(url+".sha256sum", timeout=60) as resp:
+            expected = resp.read(512).decode().split()[0].lower()
+    if expected is not None:
+        if not re.fullmatch("[0-9a-f]{64}", expected):
+            raise ValueError("Invalid checksum: "+key)
+        cached = Path(os.environ["MIRRORS"]) / expected
+        if cached.is_file() and hashlib.sha256(cached.read_bytes()).hexdigest() == expected:
+            os.link(cached, path)
+            return path
+    tmp = path.with_suffix(".partial")
+    with urllib.request.urlopen(url, timeout=120) as resp, tmp.open("wb") as out:
+        shutil.copyfileobj(resp, out)
+    if not tmp.stat().st_size or (expected and hashlib.sha256(tmp.read_bytes()).hexdigest() != expected):
+        raise ValueError("Invalid download: "+key)
+    if key.startswith(("etc/", "usr/")) and not tmp.read_bytes().startswith(b"#!"):
+        raise ValueError("Expected a fan script: "+key)
+    tmp.replace(path)
+    if expected:
+        path.replace(cached)
+        os.link(cached, path)
     return path
 
 

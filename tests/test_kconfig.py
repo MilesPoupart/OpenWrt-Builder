@@ -1,4 +1,3 @@
-import hashlib
 from pathlib import Path
 import sys
 import tempfile
@@ -29,14 +28,14 @@ class Configuration(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp).resolve() / "Makefile"
             f.write_bytes(b"one")
-            args = (f, hashlib.sha256(b"one").hexdigest(), [("one","two")])
+            args = (f, [("one","two")])
             kconfig.rewrite(*args)
             kconfig.rewrite(*args)
             self.assertEqual(f.read_bytes(), b"two")
-            f.write_bytes(b"two modified")
+            f.write_bytes(b"one one")
             with self.assertRaises(ValueError):
                 kconfig.rewrite(*args)
-            self.assertEqual(f.read_bytes(), b"two modified")
+            self.assertEqual(f.read_bytes(), b"one one")
             with self.assertRaises(ValueError):
                 kconfig.apply(f.parent, "lede", "qualcommax")
 

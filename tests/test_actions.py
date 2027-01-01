@@ -1,4 +1,3 @@
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,14 +19,17 @@ class Actions(unittest.TestCase):
             recipe = Path(tmp).resolve()/"Makefile"
             data = b"DEPENDS:=+msd_lite +luci-app-xupnpd +rtp2httpd"
             recipe.write_bytes(data)
-            args = recipe, hashlib.sha256(data).hexdigest(), b" +luci-app-xupnpd", b""
+            args = recipe, b" +luci-app-xupnpd", b""
             feeds.checked(*args)
             feeds.checked(*args)
             self.assertEqual(recipe.read_bytes(), b"DEPENDS:=+msd_lite +rtp2httpd")
-            recipe.write_bytes(data+b" +other")
+            recipe.write_bytes(b"LUCI_DEPENDS:=+msd_lite +rtp2httpd +luci-app-xupnpd\r\n")
+            feeds.checked(*args)
+            self.assertEqual(recipe.read_bytes(), b"LUCI_DEPENDS:=+msd_lite +rtp2httpd\r\n")
+            recipe.write_bytes(data+b" +luci-app-xupnpd +other")
             with self.assertRaises(ValueError):
                 feeds.checked(*args)
-            self.assertEqual(recipe.read_bytes(), data+b" +other")
+            self.assertEqual(recipe.read_bytes(), data+b" +luci-app-xupnpd +other")
 
     def test_restored_provider(self):
         with tempfile.TemporaryDirectory() as tmp:

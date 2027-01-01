@@ -39,13 +39,17 @@
 | `image` | 使用已有成功包池制作镜像 | 固件和校验文件 |
 | `all` | 编译包池并制作镜像 | 固件和校验文件 |
 
-`mode=incremental` 在输入指纹和关键产物校验通过后复用编译树。编译阶段找不到兼容池会新建。若已记录的池被改动，需改用 `clean` 新建独立编译树。旧池和下载缓存会保留。
+每次运行 `pool` 或 `all` 都会获取所选分支的最新提交。没有指定分支的仓库跟随上游默认分支。同一组任务内每个分支只拉取一次，获取失败会报错。
 
-`image` 只接受 `incremental`，需要同一工作区、相同设备集合和兼容的成功池。用 `variants + both` 建池后，可以单独制作其中任一组合。失败的增量编译不会留下可复用的成功标记。
+- `incremental` 先校验已有包池，再比较本次使用的源码目录。内容没变就跳过编译，有变化就同步源码并复用工具链、下载和编译目录。找不到兼容池时新建。刷新中断后，该池不能用于制镜像。
+- `clean` 新建独立编译树，保留旧池和下载缓存。
+- `image` 只接受 `incremental`，直接使用同一工作区、相同设备集合的兼容成功池。用 `variants + both` 建池后，可以单独制作任一组合。更新软件包请选择 `all`。
+
+制镜像时按需获取当前 OpenClash 核心、最新发布的 GeoIP 和 GeoSite 规则及 R2S 风扇脚本。规则文件按当次发布的校验和验证，同组镜像共用下载结果。
 
 ## Runner 与空间
 
-计划在 GitHub 托管的 Ubuntu 24.04 上运行。其余阶段还需要持久化的 Linux x64 自托管 runner，标签为 `self-hosted`、`Linux`、`X64`、`12900F`。准备好 OpenWrt 编译依赖、Python 3.10+、Ruby 和 YAML。工作流仅支持手动触发，实际构建限定在 `main`。请将公开仓库的自托管环境与个人文件、凭据隔离。
+计划在 GitHub 托管的 Ubuntu 24.04 上运行。其余阶段还需要持久化的 Linux x64 自托管 runner，标签为 `self-hosted`、`Linux`、`X64`、`12900F`。准备好 OpenWrt 编译依赖、Python 3.10+、rsync、Ruby 和 YAML。工作流仅支持手动触发，实际构建限定在 `main`。请将公开仓库的自托管环境与个人文件、凭据隔离。
 
 默认工作区为 `~/owrt-build`，可通过 `OWRT_WORK` 指定原生 Linux 目录。WSL 同时检查虚拟盘和宿主卷，`OWRT_HOST_DRIVE` 默认为 `/mnt/d`，应指向 VHDX 所在卷。
 
@@ -57,7 +61,7 @@
 
 ## 维护资料
 
-- [源码锁](../../locks/git.json)和[资源锁](../../locks/assets.json)记录仓库提交、核心程序、规则库和风扇脚本。更新后先跑 `verify`。
+- 只有确认新版引入故障且旧版可用时，才在 `patches/workarounds/rollback.json` 添加临时回退。按 `git` 下的仓库键填写 `commit`，或按 `assets` 下的资源名填写 `url` 和 `sha256`。每项必填故障原因 `reason` 和撤销条件 `remove_when`。上游修复后删除对应项，清空时删除文件。
 - [长期 OpenClash 策略](../../data/openclash/policy.rb)随固件安装。[临时兼容补丁](../../patches/workarounds/)由构建脚本逐项调用。更新上游版本后，先在新工作区验证，再撤下已失效的补丁及调用。
 - [设备与插件配置](../../profiles/targets.json)定义版本、默认地址和选包范围。成品以镜像目录中的 installed.manifest 为准。
 
@@ -74,7 +78,7 @@ python3 tools/build.py config --group immortal-x86
 python3 tools/build.py prepare --scope custom --custom immortal/x86 --preset variants
 ```
 
-`prepare` 联网检出锁定提交，应用适配及临时修复，生成 feeds 索引并运行 make defconfig。每次创建独立 check 目录，结束后可按输出路径检查。它不会创建可复用的编译池。
+`prepare` 联网获取当前分支源码，应用适配及临时修复，生成 feeds 索引并运行 make defconfig。每次创建独立 check 目录，结束后可按输出路径检查。它不会创建可复用的编译池。
 
 以下命令需要足够空间。首次可只验证 x86，四种组合共用一次工具链和软件包编译。
 
