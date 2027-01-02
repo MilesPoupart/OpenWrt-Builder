@@ -40,10 +40,50 @@ def kernel_version(manifest):
     return versions[0]
 
 
+def artifact_dir(root, group, run, count):
+    # download-artifact can flatten a single match even with merge-multiple=false.
+    nested = root/f"firmware-{group}-{run}"
+    if (root/"complete.json").is_file():
+        if count != 1 or nested.exists():
+            raise ValueError("Ambiguous firmware artifact layout")
+        return root
+    return nested
+
+
+def recovery_groups(info, jobs, artifacts):
+    # Only a main-branch build which reached the publish job can be recovered.
+    if (info["path"] != ".github/workflows/build.yml" or info["event"] != "workflow_dispatch"
+            or info["head_branch"] != "main" or info["conclusion"] != "failure"
+            or [j["name"] for j in jobs if j["conclusion"] == "failure"] != ["发布固件"]):
+        raise ValueError("请选择 main 上仅发布失败的固件构建")
+    count = sum(j["name"].endswith("/ 校验并上传固件") and j["conclusion"] == "success"
+                for j in jobs)
+    groups = []
+    for a in artifacts:
+        match = re.fullmatch(r"firmware-([a-z0-9-]+)-" + str(info["id"]), a["name"])
+        if match and not a["expired"]:
+            groups.append(match[1])
+    if not count or count != len(groups) or len(groups) != len(set(groups)):
+        raise ValueError("固件包不完整或已过期")
+    return groups
+
+
+def recovery_matrix(root, groups, run):
+    entries = []
+    for name in groups:
+        directory = artifact_dir(root, name, run, len(groups))
+        g = json.loads((directory/"complete.json").read_text())["group"]
+        images = [item["name"] for item in g["images"]]
+        if not images or g["id"] != name or not all(i.startswith(g["distro"]+"-") for i in images):
+            raise ValueError("Invalid firmware group")
+        entries.append(dict(group=name, core=g["core"], images=images))
+    return {"include": entries}
+
+
 def verified(root, matrix, run):
     result = {}
     for group in matrix["include"]:
-        directory = root/f"firmware-{group['group']}-{run}"
+        directory = artifact_dir(root, group["group"], run, len(matrix["include"]))
         complete = json.loads((directory/"complete.json").read_text())
         if group.get("core") != complete["group"].get("core"):
             raise ValueError("Wrong artifact source")
@@ -179,9 +219,27 @@ def publish(tag, run, repo, files, sha):
             api(BASE+"/assets/"+str(a["id"]),"DELETE")
 
 
-if __name__=="__main__":
-    run = int(os.environ["GITHUB_RUN_ID"])
-    info = api(f"repos/{{owner}}/{{repo}}/actions/runs/{run}")
+def main():
+    repo = os.environ["GITHUB_REPOSITORY"]
+    original = os.environ.get("OWRT_ORIGINAL_RUN")
+    run = int(original or os.environ["GITHUB_RUN_ID"])
+    endpoint = f"repos/{{owner}}/{{repo}}/actions/runs/{run}"
+    info = api(endpoint)
+    root = Path("artifacts")
+    if original:
+        jobs = api(endpoint+"/jobs?per_page=100")
+        artifacts = api(endpoint+"/artifacts?per_page=100")
+        groups = recovery_groups(info, jobs["jobs"], artifacts["artifacts"])
+        subprocess.run(["gh", "run", "download", str(run), "--repo", repo, "--dir", str(root),
+                        "--pattern", f"firmware-*-{run}"], check=True)
+        matrix = recovery_matrix(root, groups, run)
+    else:
+        matrix = json.loads(os.environ["OWRT_MATRIX"])
     day = datetime.fromisoformat(info["created_at"].replace("Z","+00:00")).astimezone(timezone(timedelta(hours=8))).date()
-    files = verified(Path("artifacts"),json.loads(os.environ["OWRT_MATRIX"]),run)
-    publish(str(day),run,os.environ["GITHUB_REPOSITORY"],files,os.environ["GITHUB_SHA"])
+    files = verified(root, matrix, run)
+    publish(str(day), run, repo, files, info["head_sha"])
+    print(f"Published https://github.com/{repo}/releases/tag/{day} from run {run}")
+
+
+if __name__=="__main__":
+    main()

@@ -91,6 +91,40 @@ class Release(unittest.TestCase):
             self.assertIn("-r2-",api.call_args_list[1].kwargs["body"])
             self.assertEqual(api.call_count,2)
 
+    def test_recover_original_uploads(self):
+        info = dict(id=5, path=".github/workflows/build.yml", event="workflow_dispatch",
+                    head_branch="main", conclusion="failure")
+        jobs = [dict(name="LEDE · R2S / 校验并上传固件", conclusion="success"),
+                dict(name="发布固件", conclusion="failure")]
+        art = dict(name="firmware-lede-rockchip-5", expired=False)
+        self.assertEqual(release.recovery_groups(info, jobs, [art]), ["lede-rockchip"])
+        for change in (dict(head_branch="test"), dict(event="pull_request"), dict(conclusion="success")):
+            with self.assertRaises(ValueError):
+                release.recovery_groups({**info, **change}, jobs, [art])
+        for invalid in ([], [dict(art, expired=True)], [art, art]):
+            with self.assertRaises(ValueError):
+                release.recovery_groups(info, jobs, invalid)
+        with self.assertRaises(ValueError):
+            release.recovery_groups(info, jobs[:-1], [art])
+
+    def test_download_layouts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            groups = ["lede-rockchip", "immortal-x86"]
+            for group in groups:
+                folder = root/("firmware-"+group+"-5")
+                folder.mkdir()
+                distro = group.split("-")[0]
+                resume.save(folder/"complete.json", {"group": dict(
+                    id=group, distro=distro, core=release.CORE_CHOICES[distro][0],
+                    images=[dict(name=distro+"-r2s-lite")])})
+            self.assertEqual(len(release.recovery_matrix(root, groups, 5)["include"]), 2)
+            resume.save(root/"complete.json", {})
+            with self.assertRaises(ValueError):
+                release.recovery_matrix(root, groups, 5)
+            with self.assertRaises(ValueError):
+                release.recovery_matrix(root, groups[:1], 5)
+
     def test_resume_and_integrity(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -111,7 +145,13 @@ class Release(unittest.TestCase):
             resume.render(out,item,build.digest,gen)
             gen.assert_called_once()
             self.assertEqual(len(release.verified(root,matrix,5)[item["name"]]),2)
+            self.assertEqual(len(release.verified(out,matrix,5)[item["name"]]),2)
+            wrong = {"include":[dict(group="immortal-x86",images=[item["name"]])]}
+            with self.assertRaises(ValueError):
+                release.verified(out,wrong,5)
             next(out.glob("*/*.img.gz")).write_text("damaged")
+            with self.assertRaises(ValueError):
+                release.verified(out,matrix,5)
             with self.assertRaises(ValueError):
                 release.verified(root,matrix,5)
             resume.render(out,item,build.digest,gen)

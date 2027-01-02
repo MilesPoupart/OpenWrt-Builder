@@ -1,0 +1,33 @@
+name: 补发固件
+run-name: 补发固件 · 原构建 ${{ inputs.run_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "原构建链接中 /runs/ 后的数字（仅限发布失败且固件包未过期的构建）"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    name: 校验原固件并补发 Release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: firmware-release
+      queue: max
+    steps:
+      - name: 检出最新发布脚本
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: 下载并核对原构建的固件
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWRT_ORIGINAL_RUN: ${{ inputs.run_id }}
+        run: python3 tools/release.py
