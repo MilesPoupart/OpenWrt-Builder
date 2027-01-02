@@ -20,7 +20,6 @@ from plan import plan
 HEX = re.compile("[0-9a-f]{64}")
 REV = re.compile("[0-9a-f]{40}")
 SAFE = re.compile(r"[A-Za-z0-9_+~.@-]+")
-TEST = "zsh-users/zsh-autosuggestions"
 
 
 def message(text):
@@ -105,7 +104,7 @@ def pack(cache,heads,previous,dest):
                        input=("\n".join(revs)+"\n").encode(),stdout=stream,check=True)
 
 
-def stage(work,groups,have,out,smoke=False):
+def stage(work,groups,have,out):
     inputs=set()
     downloads=work/"downloads"
     for g in groups:
@@ -123,11 +122,6 @@ def stage(work,groups,have,out,smoke=False):
             (tree/"dl").rmdir()
             (tree/"dl").symlink_to(downloads)
             prefetch(tree, have["downloads"])
-    if smoke:
-        inputs.add(TEST)
-        data=b"OpenWrt Builder relay test\n"
-        if have["downloads"].get("test.txt")!=hashlib.sha256(data).hexdigest():
-            (downloads/"test.txt").write_bytes(data)
     refs={}
     changed=defaultdict(list)
     for key in sorted(inputs):
@@ -163,7 +157,7 @@ def stage(work,groups,have,out,smoke=False):
     message(f"托管机增量 · {len(packs)} 个 Git 包，{len(sums)} 个依赖文件，{size/1048576:.2f} MiB。另附本次索引。")
 
 
-def receive(work,delta,smoke=False):
+def receive(work,delta):
     index=json.loads((delta/"delta.json").read_text())
     if index["run"]!=resume.run_id():
         raise ValueError("Unrelated transfer")
@@ -200,13 +194,6 @@ def receive(work,delta,smoke=False):
     receipt=work/"transfers"/(resume.run_id()+".json")
     receipt.parent.mkdir(exist_ok=True)
     resume.save(receipt,snapshot)
-    if smoke:
-        assert (work/"downloads/test.txt").read_bytes()==b"OpenWrt Builder relay test\n"
-        os.environ["OWRT_RELAY"]=str(receipt)
-        with tempfile.TemporaryDirectory(dir=work) as tmp:
-            os.environ["OWRT_TREE"]=str(Path(tmp)/"openwrt")
-            sources.export(TEST,os.environ["OWRT_TREE"],core=True)
-            assert (Path(os.environ["OWRT_TREE"])/"README.md").is_file()
     message(f"本机接收 · 校验 {len(snapshot)} 个源码引用，新增 {len(index['downloads'])} 个依赖文件")
 
 
@@ -215,12 +202,9 @@ def main():
     p.add_argument("action",choices=("inventory","stage","receive"))
     a=p.parse_args()
     env=os.environ
-    smoke=env["OWRT_STAGE"]=="relay-test"
     work=Path(env.get("OWRT_WORK","~/owrt-build")).expanduser().resolve()
-    if smoke:
-        work=work/"relay-test"
     base=Path(env["RUNNER_TEMP"])
-    groups=[] if smoke else plan(env["OWRT_SCOPE"],env["OWRT_PRESET"],env["OWRT_PAIRS"],env["OWRT_SPLIT"]=="true",env["OWRT_DOCKER_MODE"])
+    groups=plan("custom",env["OWRT_PRESET"],env["OWRT_PAIRS"],env["OWRT_SPLIT"]=="true",env["OWRT_DOCKER_MODE"])
     for folder in ("mirrors","downloads"):
         (work/folder).mkdir(exist_ok=True,parents=True)
     env.update(OWRT_MIRRORS=str(work/"mirrors"),OWRT_BUILDER=str(build.ROOT),GIT_TERMINAL_PROMPT="0")
@@ -228,13 +212,12 @@ def main():
         fcntl.flock(lock,fcntl.LOCK_EX)
         env["OWRT_RUN_CACHE"]=tmp
         if a.action=="inventory":
-            if not smoke:
-                build.budget.preflight(work,groups,env["OWRT_MODE"],env["OWRT_STAGE"],build.fingerprint)
+            build.budget.preflight(work,groups,env["OWRT_MODE"],env["OWRT_STAGE"],build.fingerprint)
             resume.save(base/"inventory.json",inventory(work,groups))
         elif a.action=="stage":
-            stage(work,groups,json.loads((base/"inventory.json").read_text()),base/"delta",smoke)
+            stage(work,groups,json.loads((base/"inventory.json").read_text()),base/"delta")
         else:
-            receive(work,base/"delta",smoke)
+            receive(work,base/"delta")
 
 
 if __name__=="__main__":

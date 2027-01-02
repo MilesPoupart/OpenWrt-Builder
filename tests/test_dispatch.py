@@ -11,7 +11,7 @@ from dispatch import CHOICES, group_label, resolve, summary
 class DispatchTest(unittest.TestCase):
     def setUp(self):
         self.form = {k: next(iter(v)) for k, v in CHOICES.items()}
-        self.form.update(custom="", split=False, publish=True)
+        self.form.update(lede="R2S", split=False)
 
     def test_form_matches_workflow(self):
         workflow = (HERE / "workflows/build.yml").read_text(encoding="utf8")
@@ -25,60 +25,88 @@ class DispatchTest(unittest.TestCase):
         command, = (line.strip() for line in workflow.splitlines() if "unittest discover" in line)
         self.assertIn("env -u GITHUB_STEP_SUMMARY -u GITHUB_OUTPUT python3", command)
 
-    def test_defaults_and_single_devices(self):
+    def test_single_workflow_and_rerun(self):
+        paths = list((HERE/"workflows").glob("*.y*ml"))
+        self.assertEqual([p.name for p in paths], ["build.yml"])
+        yaml = paths[0].read_text(encoding="utf8")
+        jobs = yaml.split("  publish:\n")
+        self.assertEqual(len(jobs), 2)
+        self.assertNotIn("contents: write", jobs[0])
+        self.assertIn("github.run_attempt != '1' && 'main' || github.sha", jobs[1])
+        self.assertIn("needs.upload.result == 'success'", jobs[1])
+        self.assertIn("firmware-*-$"+"{{ github.run_id }}", jobs[1])
+        for step in ("prepare","toolchain","kernel","packages","imagebuilder","firmware","upload"):
+            self.assertIn("\n  "+step+":\n", yaml)
+
+    def test_devices_and_plan_roundtrip(self):
+        from plan import plan
+        from unittest.mock import patch
+        seen = set()
+        for lede in CHOICES["lede"]:
+            for immortal in CHOICES["immortal"]:
+                form = dict(self.form, lede=lede, immortal=immortal)
+                if lede == immortal == "不编译":
+                    with self.assertRaisesRegex(ValueError, "至少"):
+                        resolve(form)
+                    continue
+                for split in (False,True):
+                    env, groups = resolve(dict(form, split=split))
+                    seen.add(env["PAIRS"])
+                    with patch.dict("os.environ", {"OWRT_"+k:v for k,v in env.items()}):
+                        self.assertEqual(plan("custom", env["PRESET"], env["PAIRS"],
+                                              env["SPLIT"]=="true", env["DOCKER_MODE"]), groups)
+                    self.assertEqual(len(set(group_label(g) for g in groups)),len(groups))
+        self.assertEqual(len(seen),63)
+
+    def test_defaults_and_variants(self):
         env, groups = resolve(self.form)
         self.assertEqual(env["STAGE"], "plan")
-        self.assertEqual([i["name"] for g in groups for i in g["images"]],
-                         ["lede-r2s-lite", "immortal-r5c-full-docker", "immortal-x86-full-docker"])
-        self.assertIn("是（本次不生效）", summary(self.form, env, groups))
-        for label, scope in CHOICES["scope"].items():
-            if "/" in scope:
-                env, groups = resolve(dict(self.form, scope=label))
-                self.assertEqual((env["SCOPE"], env["PAIRS"]), ("custom", scope))
-                self.assertEqual(len(groups[0]["images"]), 1)
+        self.assertEqual(groups[0]["images"][0]["name"],"lede-r2s-lite")
+        form = dict(self.form, immortal="R5C + P2")
+        self.assertEqual([i["name"] for g in resolve(form)[1] for i in g["images"]],
+                         ["lede-r2s-lite","immortal-r5c-full-docker","immortal-x86-full-docker"])
+        form.update(immortal="R2S + R5C + P2", lede="R2S + R5C + P2",
+                    preset="Lite + Full",docker="两版都要")
+        for split,count in [(False,4),(True,6)]:
+            env,groups = resolve(dict(form,split=split))
+            self.assertEqual(len(groups),count)
+            self.assertIn("48 份计划镜像", summary(form,env,groups))
 
-    def test_r5c_and_matrix(self):
-        self.form.update(stage="编译并生成固件", scope="R5C · ImmortalWrt", preset="Lite 精简版",
-                         docker="带 Docker", publish=False)
-        env, groups = resolve(self.form)
-        self.assertEqual(groups[0]["images"][0]["name"], "immortal-r5c-lite-docker")
-        self.assertEqual(group_label(groups[0]), "ImmortalWrt · R5C")
-        self.assertIn("只存入 Actions", summary(self.form, env, groups))
-        self.form.update(scope="三台都编译两套源码", preset="Lite 和 Full 都要", docker="带和不带都要")
-        for split, count in [(False, 4), (True, 6)]:
-            self.form.update(split=split)
-            env, groups = resolve(self.form)
-            self.assertEqual(len(groups), count)
-            self.assertEqual(len({group_label(g) for g in groups}), count)
-            self.assertIn("48 个计划镜像", summary(self.form, env, groups))
+    def test_independent_pool_can_repackage_a_single_device(self):
+        form = dict(self.form, split=True, lede="R2S + R5C + P2")
+        _, groups = resolve(form)
+        for group, device in zip(groups, ("R2S","R5C","P2")):
+            single = dict(form, task="用已有包池打包", lede=device)
+            self.assertEqual(resolve(single)[1], [group])
+
+    def test_task_output_combinations(self):
+        for task,(stage,mode) in CHOICES["task"].items():
+            for output,(startup,public) in CHOICES["output"].items():
+                form = dict(self.form,task=task,output=output,lede="不编译",
+                            immortal="R5C",preset="Lite",docker="带 Docker")
+                env,groups = resolve(form)
+                images = stage in ("all","image")
+                self.assertEqual((env["STAGE"],env["MODE"]),(stage,mode))
+                self.assertEqual(env["PUBLISH"]=="true",images and public)
+                self.assertEqual(env["FETCH_MODE"]=="hosted",stage in ("all","pool"))
+                grow = startup.endswith("grow") and (images or stage=="plan")
+                self.assertEqual(groups[0]["images"][0]["name"],
+                                 "immortal-r5c-lite-docker"+("-autogrow" if grow else ""))
+                if grow:
+                    self.assertEqual(env["PUBLISH"],"false")
+                if stage == "image":
+                    self.assertEqual(mode,"incremental")
 
     def test_independent_core_selection(self):
         from build import fingerprint
-        from plan import plan
-        from unittest.mock import patch
-        base = resolve(self.form)[1]
-        other = dict(self.form, lede_source="MilesPoupart/lede",
-                     immortal_source="immortalwrt/immortalwrt")
-        env, groups = resolve(other)
-        with patch.dict("os.environ", {"OWRT_"+k:v for k,v in env.items()}):
-            self.assertEqual(plan(), groups)
-        for old, new in zip(base, groups):
-            self.assertNotEqual(fingerprint(old), fingerprint(new))
-            self.assertIn(new["core"].split("@")[0], summary(other, env, groups))
-        single = dict(other, scope="R2S · LEDE")
-        self.assertEqual(resolve(single)[1], resolve(dict(single,
-                         immortal_source="MilesPoupart/immortalwrt"))[1])
-        with self.assertRaises(ValueError):
-            resolve(dict(single, lede_source="user/other"))
-
-    def test_invalid_inputs(self):
-        with self.assertRaises(ValueError):
-            resolve(dict(self.form, stage="用已有软件包重新打包", mode="从头编译，保留旧目录"))
-        with self.assertRaises(ValueError):
-            resolve(dict(self.form, custom="lede/r2s"))
-        self.form.update(scope="自定义组合")
-        for pairs in ["", "lede/r2s,lede/r2s", "lede/r2s\nMODE=clean"]:
+        form = dict(self.form,immortal="R5C")
+        other = dict(form,lede_source="MilesPoupart/lede",immortal_source="immortalwrt/immortalwrt")
+        env,groups = resolve(other)
+        for old,new in zip(resolve(form)[1],groups):
+            self.assertNotEqual(fingerprint(old),fingerprint(new))
+            self.assertIn(new["core"].split("@")[0],summary(other,env,groups))
+        self.assertEqual(resolve(self.form)[1],resolve(dict(self.form,
+                         immortal_source="immortalwrt/immortalwrt"))[1])
+        for field in CHOICES:
             with self.assertRaises(ValueError):
-                resolve(dict(self.form, custom=pairs))
-        env, _ = resolve(dict(self.form, custom="lede/r2s， immortal/x86"))
-        self.assertEqual(env["PAIRS"], "lede/r2s,immortal/x86")
+                resolve({**form,field:"unknown"})

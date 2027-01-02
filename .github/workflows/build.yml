@@ -1,73 +1,62 @@
 name: 构建 OpenWrt 固件
 run-name: >-
-  ${{ inputs.stage == '只测试下载中转' && format('测试下载中转 · {0}', inputs.fetch_mode)
-      || format('{0} · {1} · {2} · {3}', inputs.scope, inputs.stage,
-                inputs.preset == '按设备默认' && '默认插件' || inputs.preset,
-                inputs.docker == '按设备默认' && '默认 Docker 设置' || inputs.docker == '带和不带都要' && 'Docker 两版' || inputs.docker) }}
+  ${{ inputs.task }} ·${{ inputs.lede != '不编译' && format(' LEDE {0}', inputs.lede) || '' }}${{ inputs.immortal != '不编译' && format(' ImmortalWrt {0}', inputs.immortal) || '' }} · ${{ inputs.preset == '按设备默认' && '默认插件' || inputs.preset }} · ${{ inputs.docker == '按设备默认' && '默认 Docker' || inputs.docker }}
 on:
   workflow_dispatch:
     inputs:
-      stage:
-        description: "要做什么？首次编译和日常更新都选「编译并生成固件」"
+      task:
+        description: "任务（首次或日常更新选增量编译固件）"
         type: choice
-        options: ["只预览计划","编译并生成固件","用已有软件包重新打包","只检查配置和依赖","只编译软件包和打包工具","只测试下载中转"]
+        options: ["只预览计划","增量编译固件","从头编译固件","用已有包池打包","只检查配置和依赖","只编译包池（增量）","只编译包池（从头）"]
         default: "只预览计划"
-      scope:
-        description: "设备和源码（常用组合为 LEDE 的 R2S 和 ImmortalWrt 的 R5C、P2）"
+      lede:
+        description: "LEDE 设备（P2 为畅网 x86）"
         type: choice
-        options: ["三台常用组合","R2S · LEDE","R5C · ImmortalWrt","畅网 P2 · ImmortalWrt","R2S · ImmortalWrt","R5C · LEDE","畅网 P2 · LEDE","三台都用 LEDE","三台都用 ImmortalWrt","R2S 对比两套源码","三台都编译两套源码","自定义组合"]
-        default: "三台常用组合"
+        options: ["不编译","R2S","R5C","P2","R2S + R5C","R2S + P2","R5C + P2","R2S + R5C + P2"]
+        default: "R2S"
       lede_source:
-        description: "LEDE 主源码（只影响 LEDE 设备，使用所选仓库默认分支）"
+        description: "LEDE 源码（仓库默认分支）"
         type: choice
         options: ["coolsnowwolf/lede","MilesPoupart/lede"]
         default: "coolsnowwolf/lede"
+      immortal:
+        description: "ImmortalWrt 设备"
+        type: choice
+        options: ["不编译","R2S","R5C","P2","R2S + R5C","R2S + P2","R5C + P2","R2S + R5C + P2"]
+        default: "不编译"
       immortal_source:
-        description: "ImmortalWrt 主源码（只影响 ImmortalWrt 设备，使用 openwrt-25.12）"
+        description: "ImmortalWrt 源码（openwrt-25.12）"
         type: choice
         options: ["MilesPoupart/immortalwrt","immortalwrt/immortalwrt"]
         default: "MilesPoupart/immortalwrt"
       preset:
-        description: "插件版本（Full 包含 Lite 的功能）"
+        description: "插件版本（默认仅 ImmortalWrt 的 R5C 和 P2 为 Full）"
         type: choice
-        options: ["按设备默认","Lite 精简版","Full 完整版","Lite 和 Full 都要"]
+        options: ["按设备默认","Lite","Full","Lite + Full"]
         default: "按设备默认"
       docker:
-        description: "固件是否预装 Docker？默认只有 ImmortalWrt 的 R5C 和 P2 预装"
+        description: "预装 Docker（默认仅 ImmortalWrt 的 R5C 和 P2 预装）"
         type: choice
-        options: ["按设备默认","带 Docker","不带 Docker","带和不带都要"]
+        options: ["按设备默认","不带 Docker","带 Docker","两版都要"]
         default: "按设备默认"
-      startup:
-        description: "首次启动设置。扩容仅用于全新 ext4 独占盘，会占用盘尾空间，须取消发布"
+      output:
+        description: "生成固件时的设置与发布方式（首启扩容仅限全新 ext4 独占盘）"
         type: choice
-        options: ["通用","增强 OpenClash","通用 + 首启扩容","增强 OpenClash + 首启扩容"]
-        default: "通用"
-      publish:
-        description: "生成固件后发布到当天的 Release。取消勾选仅存入 Actions，保留 7 天"
-        type: boolean
-        default: true
-      mode:
-        description: "编译方式（首次也可选增量，找不到可复用的文件会自动新建）"
-        type: choice
-        options: ["增量编译","从头编译，保留旧目录"]
-        default: "增量编译"
+        options: ["通用 · 发布 Release","通用 · 仅存 Actions","增强 OpenClash · 发布 Release","增强 OpenClash · 仅存 Actions","通用 + 首启扩容 · 仅存 Actions","增强 OpenClash + 首启扩容 · 仅存 Actions"]
+        default: "通用 · 发布 Release"
       fetch_mode:
-        description: "如何传回缺少的依赖？自动模式优先用 Artifact 传小文件，Docker Hub 传大文件"
+        description: "编译时如何下载依赖"
         type: choice
         options: ["自动选择中转","GitHub Artifact 中转","Docker Hub 中转","编译机直连"]
         default: "自动选择中转"
       split:
-        description: "同一源码的 R2S 和 R5C 分开编译。通常留空，共用软件包可节省时间和空间"
+        description: "为每台设备使用独立包池（默认同平台共享，重新打包时保持原选择）"
         type: boolean
         default: false
-      custom:
-        description: "仅选「自定义组合」时填写，例如 lede/r2s,immortal/x86。其他情况留空"
-        type: string
-        default: ""
 
 # Serialize runs using shared pool paths, including between phase jobs.
 concurrency:
-  group: ${{ (inputs.stage == '只预览计划' || inputs.stage == '只测试下载中转') && github.run_id || 'builder-pools' }}
+  group: ${{ inputs.task == '只预览计划' && github.run_id || 'builder-pools' }}
   queue: max
 
 permissions:
@@ -90,13 +79,14 @@ jobs:
       FETCH_MODE: ${{ steps.plan.outputs.FETCH_MODE }}
       ROUTE: ${{ steps.plan.outputs.ROUTE }}
       can_probe: ${{ steps.hub.outputs.ready }}
-      SCOPE: ${{ steps.plan.outputs.SCOPE }}
+      PUBLISH: ${{ steps.plan.outputs.PUBLISH }}
       PAIRS: ${{ steps.plan.outputs.PAIRS }}
       PRESET: ${{ steps.plan.outputs.PRESET }}
       DOCKER_MODE: ${{ steps.plan.outputs.DOCKER_MODE }}
       SPLIT: ${{ steps.plan.outputs.SPLIT }}
     steps:
-      - name: 检出构建仓库
+      - &checkout
+        name: 检出构建仓库
         uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -112,6 +102,7 @@ jobs:
           OWRT_READY: ${{ secrets.DOCKER_TOKEN != '' && secrets.DOCKER_USERNAME != '' }}
         run: echo "ready=$OWRT_READY" >> "$GITHUB_OUTPUT"
       - name: 运行单元测试
+        if: steps.plan.outputs.STAGE == 'plan'
         run: env -u GITHUB_STEP_SUMMARY -u GITHUB_OUTPUT python3 -m unittest discover -s tests -v
       - name: 上传构建计划
         if: steps.plan.outputs.STAGE == 'plan'
@@ -141,25 +132,22 @@ jobs:
       OWRT_IMMORTAL_SOURCE: ${{ needs.plan.outputs.IMMORTAL_SOURCE }}
       OWRT_STAGE: ${{ needs.plan.outputs.STAGE }}
       OWRT_MODE: ${{ needs.plan.outputs.MODE }}
-      OWRT_SCOPE: ${{ needs.plan.outputs.SCOPE }}
+      OWRT_STARTUP: ${{ needs.plan.outputs.STARTUP }}
+      OWRT_FETCH_MODE: ${{ needs.plan.outputs.FETCH_MODE }}
       OWRT_PAIRS: ${{ needs.plan.outputs.PAIRS }}
       OWRT_PRESET: ${{ needs.plan.outputs.PRESET }}
       OWRT_DOCKER_MODE: ${{ needs.plan.outputs.DOCKER_MODE }}
       OWRT_SPLIT: ${{ needs.plan.outputs.SPLIT }}
     if: >-
-      github.ref == 'refs/heads/main' && (needs.plan.outputs.STAGE == 'relay-test' ||
-      (needs.plan.outputs.FETCH_MODE == 'hosted' && (needs.plan.outputs.STAGE == 'pool' || needs.plan.outputs.STAGE == 'all')))
-    runs-on: [self-hosted, Linux, X64, '12900F']
+      github.ref == 'refs/heads/main' && needs.plan.outputs.FETCH_MODE == 'hosted'
+    runs-on: &runner [self-hosted, Linux, X64, '12900F']
     timeout-minutes: 30
     steps:
-      - name: 检出构建仓库
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
+      - *checkout
       - name: 检查磁盘空间并生成缓存清单
         run: python3 tools/relay.py inventory
       - name: 测试中转速度
-        if: needs.plan.outputs.can_probe == 'true' && needs.plan.outputs.STAGE != 'relay-test'
+        if: needs.plan.outputs.can_probe == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/transfer.py probe
@@ -182,17 +170,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
-      - name: 检出构建仓库
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
+      - *checkout
       - name: 下载缓存清单
         uses: actions/download-artifact@v8
         with:
           name: inventory-${{ github.run_id }}
           path: ${{ runner.temp }}
       - name: 安装编译依赖
-        if: needs.plan.outputs.STAGE != 'relay-test'
         run: |
           sudo apt-get -o Acquire::Retries=3 update -qq
           sudo apt-get -o Acquire::Retries=3 install -y build-essential clang flex bison g++ gawk gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev python3-setuptools python3-pyelftools python3-dev python3-venv rsync swig unzip zlib1g-dev file wget zstd libelf-dev rdate
@@ -200,9 +184,9 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/hosted/**/mirrors
-          key: git-v1-${{ needs.plan.outputs.STAGE == 'relay-test' && 'test' || 'build' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: git-v1-build-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            git-v1-${{ needs.plan.outputs.STAGE == 'relay-test' && 'test' || 'build' }}-
+            git-v1-build-
       - name: 下载缺失的源码和依赖
         id: delta
         env:
@@ -213,7 +197,7 @@ jobs:
         if: steps.delta.outputs.changed == 'true'
         with:
           path: ${{ runner.temp }}/hosted/**/mirrors
-          key: git-v1-${{ needs.plan.outputs.STAGE == 'relay-test' && 'test' || 'build' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: git-v1-build-${{ github.run_id }}-${{ github.run_attempt }}
       - name: 选择中转方式并发送增量
         id: transfer
         env:
@@ -236,13 +220,10 @@ jobs:
     name: 接收并校验增量文件
     needs: [plan, prefetch]
     env: *build_env
-    runs-on: [self-hosted, Linux, X64, '12900F']
+    runs-on: *runner
     timeout-minutes: 120
     steps:
-      - name: 检出构建仓库
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
+      - *checkout
       - name: 分段接收并校验 Docker Hub 增量
         if: needs.prefetch.outputs.channel == 'docker'
         env:
@@ -257,40 +238,146 @@ jobs:
       - name: 校验文件并导入缓存
         run: python3 tools/relay.py receive
 
-  build:
-    name: ${{ matrix.label }}
+  prepare:
+    name: ${{ matrix.label }} / 准备源码和配置
     needs: [plan, receive]
     if: >-
-      always() && !cancelled() && needs.plan.result == 'success' && github.ref == 'refs/heads/main' &&
-      needs.plan.outputs.STAGE != 'plan' && needs.plan.outputs.STAGE != 'relay-test' &&
-      (needs.receive.result == 'success' || needs.plan.outputs.FETCH_MODE == 'local' ||
-       needs.plan.outputs.STAGE == 'verify' || needs.plan.outputs.STAGE == 'image')
-    strategy:
+      !cancelled() && github.ref == 'refs/heads/main' && needs.plan.result == 'success' &&
+      (needs.plan.outputs.STAGE == 'all' || needs.plan.outputs.STAGE == 'pool') &&
+      (needs.plan.outputs.FETCH_MODE == 'local' || needs.receive.result == 'success')
+    strategy: &groups
       fail-fast: false
       max-parallel: 1
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    uses: ./.github/workflows/group.yml
-    with:
-      group: ${{ matrix.group }}
-      settings: ${{ toJSON(needs.plan.outputs) }}
+    env: *build_env
+    runs-on: *runner
+    timeout-minutes: 240
+    steps: &phase
+      - *checkout
+      - &run
+        name: 执行当前阶段
+        id: build
+        shell: bash
+        env:
+          OWRT_GROUP: ${{ matrix.group }}
+          OWRT_PHASE: ${{ github.job }}
+        run: bash .github/phase.sh
+
+  toolchain:
+    name: ${{ matrix.label }} / 编译工具链
+    needs: [plan, prepare]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success'
+    strategy: *groups
+    env: *build_env
+    runs-on: *runner
+    timeout-minutes: 720
+    steps: *phase
+
+  kernel:
+    name: ${{ matrix.label }} / 编译内核
+    needs: [plan, toolchain]
+    if: >-
+      !cancelled() && needs.toolchain.result == 'success'
+    strategy: *groups
+    env: *build_env
+    runs-on: *runner
+    timeout-minutes: 480
+    steps: *phase
+
+  packages:
+    name: ${{ matrix.label }} / 编译软件包和内核模块
+    needs: [plan, kernel]
+    if: >-
+      !cancelled() && needs.kernel.result == 'success'
+    strategy: *groups
+    env: *build_env
+    runs-on: *runner
+    timeout-minutes: 1440
+    steps: *phase
+
+  imagebuilder:
+    name: ${{ matrix.label }} / 生成打包工具并校验包池
+    needs: [plan, packages]
+    if: >-
+      !cancelled() && needs.packages.result == 'success'
+    strategy: *groups
+    env: *build_env
+    runs-on: *runner
+    timeout-minutes: 480
+    steps: *phase
+
+  firmware:
+    name: ${{ matrix.label }} / 生成固件
+    needs: [plan, imagebuilder]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && needs.plan.result == 'success' &&
+      (needs.plan.outputs.STAGE == 'image' ||
+       (needs.plan.outputs.STAGE == 'all' && needs.imagebuilder.result == 'success'))
+    strategy: *groups
+    env: *build_env
+    runs-on: *runner
+    timeout-minutes: 480
+    steps: *phase
+
+  upload:
+    name: ${{ matrix.label }} / 校验并上传固件
+    needs: [plan, firmware]
+    if: >-
+      !cancelled() && needs.firmware.result == 'success'
+    strategy: *groups
+    env: *build_env
+    runs-on: *runner
+    timeout-minutes: 120
+    steps:
+      - *checkout
+      - *run
+      - name: 上传固件
+        uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ matrix.group }}-${{ github.run_id }}
+          path: ${{ steps.build.outputs.images }}
+          overwrite: true
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  verify:
+    name: ${{ matrix.label }} / 检查配置和依赖
+    needs: plan
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.STAGE == 'verify'
+    strategy: *groups
+    env: *build_env
+    runs-on: *runner
+    timeout-minutes: 180
+    steps:
+      - *checkout
+      - *run
+      - name: 上传检查结果
+        uses: actions/upload-artifact@v7
+        if: always() && !cancelled() && steps.build.outputs.images != ''
+        with:
+          name: verify-${{ matrix.group }}-${{ github.run_id }}
+          path: ${{ steps.build.outputs.images }}
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
 
   publish:
     name: 发布固件
-    needs: [plan, build]
+    needs: [plan, upload]
     if: >-
-      always() && !cancelled() && needs.build.result == 'success' && inputs.publish && !endsWith(needs.plan.outputs.STARTUP, '-grow') && github.ref == 'refs/heads/main' &&
-      (needs.plan.outputs.STAGE == 'all' || needs.plan.outputs.STAGE == 'image')
+      !cancelled() && needs.upload.result == 'success' &&
+      needs.plan.outputs.PUBLISH == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       actions: read
       contents: write
-    concurrency:
-      group: firmware-release
-      queue: max
     steps:
-      - name: 检出构建仓库
+      - name: 检出发布脚本（重跑时使用最新 main）
         uses: actions/checkout@v6
         with:
+          ref: ${{ github.run_attempt != '1' && 'main' || github.sha }}
           persist-credentials: false
       - name: 下载待发布固件
         uses: actions/download-artifact@v8
@@ -301,9 +388,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OWRT_MATRIX: ${{ needs.plan.outputs.matrix }}
-        run: |
-          for delay in 0 15 45; do
-            sleep "$delay"
-            if python3 tools/release.py; then exit 0; fi
-          done
-          exit 1
+        run: python3 tools/release.py

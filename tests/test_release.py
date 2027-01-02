@@ -60,6 +60,20 @@ class Release(unittest.TestCase):
         with self.assertRaises(ValueError):
             release.notes(text.replace(release.END,""),assets,winners,"repo","date")
 
+    def test_draft_checks_existing_tag(self):
+        tag = "2027-01-02"
+        ref = {"ref":"refs/tags/"+tag,"object":{"sha":"original"}}
+        for refs, sha in (([], "original"), ([ref], "original"), ([ref], "other")):
+            with patch.object(release.subprocess,"check_output",return_value="[[]]"), \
+                 patch.object(release,"api",side_effect=[refs, {"immutable":True}]) as api:
+                conflict = bool(refs) and sha != "original"
+                with self.assertRaisesRegex(ValueError,"different commit" if conflict else "immutable"):
+                    release.publish(tag, 5, "u/r", {}, sha)
+                if conflict:
+                    api.assert_called_once()
+                else:
+                    self.assertEqual(api.call_args.kwargs.get("target_commitish"), None if refs else sha)
+
     def test_publish_retry_and_out_of_order(self):
         key = "lede-r2s-lite"
         old = pair(key,1)
@@ -91,39 +105,41 @@ class Release(unittest.TestCase):
             self.assertIn("-r2-",api.call_args_list[1].kwargs["body"])
             self.assertEqual(api.call_count,2)
 
-    def test_recover_original_uploads(self):
-        info = dict(id=5, path=".github/workflows/build.yml", event="workflow_dispatch",
-                    head_branch="main", conclusion="failure")
-        jobs = [dict(name="LEDE · R2S / 校验并上传固件", conclusion="success"),
-                dict(name="发布固件", conclusion="failure")]
-        art = dict(name="firmware-lede-rockchip-5", expired=False)
-        self.assertEqual(release.recovery_groups(info, jobs, [art]), ["lede-rockchip"])
-        for change in (dict(head_branch="test"), dict(event="pull_request"), dict(conclusion="success")):
-            with self.assertRaises(ValueError):
-                release.recovery_groups({**info, **change}, jobs, [art])
-        for invalid in ([], [dict(art, expired=True)], [art, art]):
-            with self.assertRaises(ValueError):
-                release.recovery_groups(info, jobs, invalid)
-        with self.assertRaises(ValueError):
-            release.recovery_groups(info, jobs[:-1], [art])
-
-    def test_download_layouts(self):
+    def test_group_directories_do_not_fall_back_to_other_groups(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            groups = ["lede-rockchip", "immortal-x86"]
-            for group in groups:
+            for group in ("lede-rockchip", "immortal-x86"):
                 folder = root/("firmware-"+group+"-5")
                 folder.mkdir()
-                distro = group.split("-")[0]
-                resume.save(folder/"complete.json", {"group": dict(
-                    id=group, distro=distro, core=release.CORE_CHOICES[distro][0],
-                    images=[dict(name=distro+"-r2s-lite")])})
-            self.assertEqual(len(release.recovery_matrix(root, groups, 5)["include"]), 2)
-            resume.save(root/"complete.json", {})
-            with self.assertRaises(ValueError):
-                release.recovery_matrix(root, groups, 5)
-            with self.assertRaises(ValueError):
-                release.recovery_matrix(root, groups[:1], 5)
+                self.assertEqual(release.artifact_dir(root,group,5,2),folder)
+            (root/"complete.json").touch()
+            for count in (1,2):
+                with self.assertRaises(ValueError):
+                    release.artifact_dir(root,"lede-rockchip",5,count)
+
+    def test_multiple_groups_and_missing_pair(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            groups = []
+            for group,variant,kind in (("lede-rockchip","lede-r2s-lite","sysupgrade"),
+                                       ("immortal-x86","immortal-x86-full","combined-efi")):
+                out = root/f"firmware-{group}-5"
+                out.mkdir()
+                groups.append(dict(group=group,images=[variant]))
+                resume.save(out/"complete.json",{"group":{"id":group,"images":[{"name":variant}]}})
+                folder = out/variant
+                folder.mkdir()
+                (folder/"installed.manifest").write_text("kernel - 6.18.71~abc-r1")
+                for fs in release.PAIR:
+                    image = folder/f"{variant}-{fs}-{kind}.img.gz"
+                    image.write_bytes(b"firmware")
+                sums = [build.digest(f)+"  "+f.name for f in folder.iterdir()]
+                (folder/"sha256sums").write_text("\n".join(sums))
+            matrix = {"include": groups}
+            self.assertEqual(len(release.verified(root,matrix,5)),2)
+            image.unlink()
+            with self.assertRaises((ValueError, FileNotFoundError)):
+                release.verified(root,matrix,5)
 
     def test_resume_and_integrity(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -133,7 +149,7 @@ class Release(unittest.TestCase):
             out.mkdir()
             item = {"name":"lede-r2s-lite","device":"r2s"}
             matrix = {"include":[dict(group=group,images=[item["name"]])]}
-            resume.save(out/"complete.json",{"group":{"id":group}})
+            resume.save(out/"complete.json",{"group":{"id":group,"images":[item]}})
             def make(folder):
                 resume.save(folder/"profile.json",item)
                 for name in ["installed.manifest","config.buildinfo",
@@ -149,6 +165,8 @@ class Release(unittest.TestCase):
             wrong = {"include":[dict(group="immortal-x86",images=[item["name"]])]}
             with self.assertRaises(ValueError):
                 release.verified(out,wrong,5)
+            with self.assertRaisesRegex(ValueError, "Wrong artifact variants"):
+                release.verified(out, {"include":[dict(group=group, images=["lede-r2s-full"])]}, 5)
             next(out.glob("*/*.img.gz")).write_text("damaged")
             with self.assertRaises(ValueError):
                 release.verified(out,matrix,5)

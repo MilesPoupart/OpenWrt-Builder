@@ -79,7 +79,11 @@ bulk: dl/cached dl/missing
                 os.environ.update(OWRT_MIRRORS=str(host/"mirrors"),OWRT_RUN_CACHE=tempfile.mkdtemp(dir=root))
                 os.environ.pop("OWRT_RELAY",None)
                 with patch.object(sources,"remote",return_value=(repo.as_uri(),"HEAD")):
-                    relay.stage(host,[],have,delta,True)
+                    have["pools"]["test"]=[["test/repo",None,"unused"]]
+                    if i == 1:
+                        (host/"downloads/test.txt").write_text("fixture")
+                    with patch.object(sources,"unchanged",return_value=True):
+                        relay.stage(host,[{"id":"test"}],have,delta)
                     self.assertEqual(len(list(delta.glob("*.pack"))),int(i!=2))
                     if i==1:
                         f=delta/"dl/test.txt"
@@ -91,6 +95,7 @@ bulk: dl/cached dl/missing
                     else:
                         self.assertFalse((delta/"dl").exists())
                     os.environ.update(OWRT_MIRRORS=str(local/"mirrors"),OWRT_RUN_CACHE=tempfile.mkdtemp(dir=root))
-                    relay.receive(local,delta,True)
-                    cache,sha=sources.fetch(relay.TEST)
+                    relay.receive(local,delta)
+                    os.environ["OWRT_RELAY"]=str(local/"transfers/50.json")
+                    cache,sha=sources.fetch("test/repo")
                     self.assertEqual(relay.git(cache,"show",sha+":README.md"),"3" if i==3 else "1")

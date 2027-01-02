@@ -193,7 +193,7 @@ class ApkPool(unittest.TestCase):
             summary = work/"summary"
             env = dict(os.environ, RUNNER_TEMP=tmp, GITHUB_STEP_SUMMARY=str(summary),
                        OWRT_SPLIT="false", OWRT_PHASE="packages", OWRT_STAGE="all", OWRT_GROUP="group",
-                       OWRT_SCOPE="all", OWRT_PAIRS="", OWRT_PRESET="lite", OWRT_DOCKER_MODE="both", OWRT_MODE="incremental")
+                       OWRT_PAIRS="lede/r2s", OWRT_PRESET="lite", OWRT_DOCKER_MODE="both", OWRT_MODE="incremental")
             script.write_text('import os\nassert "GITHUB_STEP_SUMMARY" not in os.environ\n')
             subprocess.run(["bash",runner],cwd=work,env=env,check=True)
             self.assertFalse(summary.exists())

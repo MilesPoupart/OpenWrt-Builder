@@ -24,7 +24,7 @@ show_failures() {
     }'
 }
 if python3 -u tools/build.py "$OWRT_STAGE" --phase "$OWRT_PHASE" --group "$OWRT_GROUP" \
-    --scope "$OWRT_SCOPE" --custom "$OWRT_PAIRS" --preset "$OWRT_PRESET" --docker "$OWRT_DOCKER_MODE" \
+    --scope custom --custom "$OWRT_PAIRS" --preset "$OWRT_PRESET" --docker "$OWRT_DOCKER_MODE" \
     --mode "$OWRT_MODE" "${flags[@]}" 2>&1 | tee "$log" | show_failures; then
     exit 0
 fi

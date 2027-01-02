@@ -52,9 +52,11 @@ class BuildEnv(unittest.TestCase):
 
     def test_phase_inputs(self):
         base = build.ROOT/".github"
-        workflow = (base/"workflows/group.yml").read_text(encoding="utf8")
-        exported = set(re.findall(r"(?m)^ +(OWRT_\w+):", workflow))
+        workflow = (base/"workflows/build.yml").read_text(encoding="utf8")
+        env = workflow.split("env: &build_env",1)[1].split("    if:",1)[0]
+        step = workflow.split("- &run",1)[1].split("run: bash",1)[0]
+        exported = set(re.findall(r"(?m)^ +(OWRT_\w+):", env+step))
         used = set(re.findall(r"\$(OWRT_\w+)", (base/"phase.sh").read_text()))
         self.assertEqual(exported, used | {"OWRT_STARTUP", "OWRT_FETCH_MODE",
                                            "OWRT_LEDE_SOURCE", "OWRT_IMMORTAL_SOURCE"})
-        self.assertIn("OWRT_GROUP: ${{ inputs.group }}", workflow)
+        self.assertIn("OWRT_GROUP: ${{ matrix.group }}", workflow)

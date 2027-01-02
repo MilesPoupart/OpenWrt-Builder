@@ -107,7 +107,7 @@ def choose(route, size, configured, speeds):
         return "增量不足 32 MiB"
     if not configured:
         if route == "docker":
-            raise ValueError("请先设置 OWRT_DOCKER_USERNAME 和 OWRT_DOCKER_TOKEN")
+            raise ValueError("请先配置 Actions Secrets 中的 DOCKER_USERNAME 和 DOCKER_TOKEN")
         return "未配置 Docker Hub 凭据"
     if route == "auto" and speeds and speeds["docker"] < speeds["artifact"] * 1.2:
         return "当前 Docker Hub 测速优势不足 20%"

@@ -43,10 +43,11 @@ class Firmware(unittest.TestCase):
 
     def test_no_publish_grow(self):
         form = {k:next(iter(v)) for k,v in CHOICES.items()}
-        form.update(stage="编译并生成固件", startup="增强 OpenClash + 首启扩容",split=False,publish=True)
-        with self.assertRaises(ValueError):
-            resolve(form)
-        _, groups = resolve(dict(form,publish=False))
+        form.update(task="增量编译固件", lede="R2S", split=False,
+                    output="增强 OpenClash + 首启扩容 · 仅存 Actions")
+        env, groups = resolve(form)
+        self.assertEqual(env["PUBLISH"], "false")
+        self.assertEqual(env["STARTUP"], "enhanced-grow")
         self.assertTrue(all(i["name"].endswith("-autogrow") for g in groups for i in g["images"]))
 
     @unittest.skipUnless(shutil.which("ruby") and os.name=="posix","Ruby and Unix")
