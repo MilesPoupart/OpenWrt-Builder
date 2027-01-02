@@ -6,6 +6,7 @@ import sys
 import os
 import re
 import sources
+import workaround_report
 from plan import ROOT
 
 
@@ -35,6 +36,7 @@ def customize(g, tree):
             shutil.rmtree(dest)
         if repo!="-":
             sources.export(repo,dest,*sub)
+    before = workaround_report.snapshot(tree,g["distro"])
     community = tree/"package/community"
     for script in ("patches/workarounds/luci-menu/openvpn-server.py","scripts/luci_menus.py"):
         subprocess.run([sys.executable,ROOT/script],cwd=community,check=True)
@@ -69,3 +71,4 @@ def customize(g, tree):
         defaults.write_text(re.sub(r"(DISTRIB_REVISION='[^']+)'",rf"\1 ({date})'",text))
     passwd = tree/"package/base-files/files/etc/passwd"
     passwd.write_text(re.sub(r"(?m)^(root:.*:)/bin/ash$",r"\1/usr/bin/zsh",passwd.read_text()))
+    return before

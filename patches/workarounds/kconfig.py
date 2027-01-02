@@ -1,21 +1,38 @@
 """Temporary fixes for OpenWrt package metadata in isolated build trees."""
 from pathlib import Path
+import subprocess
 import sys
 
-# Only drop inherited, always satisfied architecture checks for these targets.
-# Keep the actual provider choices, their own guards and package-level conflicts.
-ARCH = r'''		# Builder: avoid recursive virtual-provider architecture conditions.
-		if ($only_dep && $m eq 'depends on' && $condition &&
-		    index($condition, "<PACKAGE_$pkgname") >= 0) {
-			next if $pkgname =~ /^(dnsdist|dnsdist-full|snort3|openappid|knot-resolver)$/ &&
-				$condition =~ /PACKAGE_luajit2</ && $depend eq '!riscv64';
-			next if $pkgname eq 'luci-app-weechat' &&
-				$condition =~ /PACKAGE_weechat-full</ && $depend eq '!arc';
-			next if $pkgname eq 'luci-app-ssr-plus' &&
-				$condition =~ /PACKAGE_mihomo-alpha</ &&
-				$depend =~ /^\(aarch64\|.*\|x86_64\)$/;
-		}
-'''
+# OpenWrt PR 26444, backport of main 87215b42ce. Remove after 25.12 adopts it.
+RANK_PATCH = Path(__file__).resolve().with_name("immortal-kconfig.patch")
+
+
+def rank_state(root):
+    source = root/"scripts/package-metadata.pl"
+    if not source.is_file() or source.resolve() != source:
+        return "unknown"
+    cmd = ["git", "apply", "--include=scripts/package-metadata.pl"]
+
+    def matches(*args):
+        return subprocess.run(cmd + ["--check", *args, str(RANK_PATCH)], cwd=root,
+                              capture_output=True).returncode == 0
+
+    if matches("--reverse"):
+        return "present"
+    return "needed" if matches() else "unknown"
+
+
+def provider_rank(root):
+    state = rank_state(root)
+    if state == "present":
+        print("Provider rank fix already present")
+        return
+    if state != "needed":
+        raise ValueError("Review upstream package-metadata.pl against OpenWrt PR 26444")
+    subprocess.run(["git", "apply", "--include=scripts/package-metadata.pl", str(RANK_PATCH)], cwd=root, check=True)
+    print("Applied OpenWrt PR 26444")
+
+
 CONFLICT = '''		# Keep the reverse constraint for menuconfig, both in APK.
 		next if $pkgname eq 'mihomo-alpha' && $depend eq 'mihomo-meta';
 '''
@@ -54,10 +71,10 @@ def apply(root, distro, board):
             file.rename(off)
             print("Isolated non-target ECM recipe:", file)
     else:
-        anchor = '\t\tif ($condition) {\n\t\t\tif ($m =~ /select/)'
+        provider_rank(root)
         conflict = '\t\tnext unless $package{$depend};'
         rewrite(root/"scripts/package-metadata.pl",
-                [(anchor, ARCH + anchor), (conflict, CONFLICT + conflict)])
+                [(conflict, CONFLICT + conflict)])
 
 
 if __name__ == "__main__":

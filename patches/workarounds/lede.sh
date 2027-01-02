@@ -10,8 +10,15 @@ if ! grep -Fq 'disable_usb_sg=1' Makefile; then
 fi
 popd
 
-# Fix libssh
-pushd feeds/packages/libs
-rm -rf libssh
-github_partial_clone openwrt packages use_default_branch libs/libssh libssh
-popd
+# Use the complete upstream recipe, including its patches, until the feed catches up.
+(
+    cd feeds/packages/libs
+    scratch=$(mktemp -d .libssh.XXXXXX)
+    candidate="$scratch/new"
+    github_partial_clone openwrt packages use_default_branch libs/libssh "$candidate"
+    if ! diff -qr libssh "$candidate" >/dev/null; then
+        mv libssh "$scratch/old"
+        mv "$candidate" libssh
+    fi
+    rm -r -- "$scratch"
+)

@@ -13,6 +13,7 @@ import tempfile
 from plan import ROOT, DATA, SCOPES, PRESETS, DOCKER_MODES, plan, render, symbols, packages, requested_packages
 import sources
 import customize
+import workaround_report
 import resume
 import assets
 import verify_config
@@ -47,6 +48,8 @@ def fingerprint(g):
     other = "immortal" if distro=="lede" else "lede"
     skip = {ROOT/"tools/disk_budget.py", ROOT/"tools/assets.py", sources.ROLLBACK, ROOT/"tools/release.py", ROOT/"tools/relay.py", ROOT/"tools/upstream.py",
             ROOT/f"patches/workarounds/{other}.sh"}
+    if distro=="lede":
+        skip.add(ROOT/"patches/workarounds/immortal-kconfig.patch")
     if distro!="lede":
         skip.update((ROOT/"patches/workarounds/ext4.py",ROOT/"patches/workarounds/fix-python-package-compat.py"))
     folders = ["tools","scripts","patches","data/openclash","data/"+distro]
@@ -95,7 +98,7 @@ def assemble(g, tree):
     (tree/"feeds").mkdir(exist_ok=True)
     for name in feeds:
         (tree/"feeds"/name).symlink_to(tree/"customfeeds"/name)
-    customize.customize(g,tree)
+    before = customize.customize(g,tree)
     run(tree,"bash",ROOT/"patches/workarounds"/(distro+".sh"))
     run(tree,sys.executable,ROOT/"patches/workarounds/tuic-client.py",tree)
     if distro=="lede":
@@ -109,6 +112,7 @@ def assemble(g, tree):
                 raise ValueError("Review x86 board.d/02_network")
             p.write_text(s.replace("roqos-roqos-core-rc10)","roqos-roqos-core-rc10|default-string-default-string)"))
     run(tree,sys.executable,ROOT/"patches/workarounds/kconfig.py",tree,distro,board)
+    workaround_report.record(tree,distro,before)
     for name in feeds:
         (tree/"feeds"/name).unlink()
     script("preset-terminal-tools")
@@ -145,6 +149,7 @@ def refresh(g, tree, ref):
             *("--include=/"+name for name in owned.split()), "--exclude=/*",
             str(fresh)+"/", str(tree)+"/")
         (fresh.parent/"inputs.jsonl").replace(tree.parent/"inputs.jsonl")
+        (fresh.parent/"workarounds.json").replace(tree.parent/"workarounds.json")
         if (tree/"tmp").is_dir():
             (tree/"tmp").rename(Path(temp)/"old-index")
         index_tree(g,tree)
@@ -418,6 +423,7 @@ def verify_group(g, work):
         os.environ["TREE"]=str(tree)
         try:
             prepare(g,tree)
+            workaround_report.summary(tree,g["id"])
             shutil.copy2(tree/".config",out/"pool.config")
             seen={}
             for item in g["images"]:
@@ -530,6 +536,7 @@ def execute(g,a,work):
                 refresh(g,tree,ref)
             else:
                 print("Upstream inputs unchanged. Reusing successful pool.")
+    workaround_report.summary(tree,g["id"])
     if compile_pool:
         if continuing:
             capacity(work,*budget.estimate(work,g,a.stage,warm=True))
@@ -546,7 +553,9 @@ def execute(g,a,work):
         if not dl.exists():
             dl.symlink_to(shared)
         sources.retry(lambda: run(tree,"make","download","-j8"))
+        prior = workaround_report.artifacts(tree)
         run(tree,"make","-j"+str(a.jobs),"world")
+        workaround_report.summary(tree,g["id"],prior=prior)
         run(tree,"make","diffconfig")
         check_config(g,tree)
         meta["hashes"]={str(f.relative_to(tree)):digest(f) for f in outputs(g,tree)}

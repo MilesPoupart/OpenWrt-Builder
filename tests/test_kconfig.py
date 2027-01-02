@@ -1,5 +1,7 @@
 from pathlib import Path
 import sys
+import os
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -9,6 +11,7 @@ sys.path.insert(0, str(ROOT/"tools"))
 sys.path.insert(0, str(ROOT/"patches/workarounds"))
 import build
 import kconfig
+import workaround_report as report
 from check_matrix import cases
 from plan import plan, render
 from verify_config import check_log, compare
@@ -66,3 +69,40 @@ class Configuration(unittest.TestCase):
                     else:
                         self.assertFalse(dest.exists())
             self.assertIn("option enabled '0'",cfg.read_text())
+
+    def test_upstream_patch_drift(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/"scripts").mkdir()
+            f = root/"scripts/package-metadata.pl"
+            f.write_text("unrecognised upstream")
+            with self.assertRaisesRegex(ValueError,"26444"):
+                kconfig.provider_rank(root)
+            self.assertEqual(f.read_text(),"unrecognised upstream")
+
+    def test_changed_selected_and_new_packages(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            tree = root/"openwrt"
+            summary = root/"summary"
+            (tree/"bin").mkdir(parents=True)
+            before = report.snapshot(tree,"immortal")
+            for pkg in ("mihomo","xray-core","upx","tailscale"):
+                f=tree/report.IMMORTAL[pkg]
+                f.parent.mkdir(parents=True,exist_ok=True)
+                f.write_text("new")
+            report.record(tree,"immortal",before)
+            self.assertEqual(len(json.loads((root/"workarounds.json").read_text())),4)
+            (tree/".config").write_text("CONFIG_PACKAGE_mihomo-meta=y\nCONFIG_PACKAGE_xray-core=m\nCONFIG_PACKAGE_tailscale=y\n")
+            with patch.dict(os.environ,GITHUB_STEP_SUMMARY=str(summary)):
+                (tree/"bin/tailscale-1.0.apk").touch()
+                prior=report.artifacts(tree)
+                report.summary(tree,"test")
+                (tree/"bin/xray-core-1.0.apk").touch()
+                report.summary(tree,"test",prior)
+            lines=summary.read_text(encoding="utf8").strip().splitlines()
+            selected=next(line for line in lines if "包池选中" in line)
+            self.assertIn("tailscale",selected)
+            self.assertNotIn("mihomo",selected)
+            self.assertIn("xray-core",lines[-1])
+            self.assertNotIn("tailscale",lines[-1])

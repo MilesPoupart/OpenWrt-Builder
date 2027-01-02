@@ -6,16 +6,21 @@ import hashlib
 import json
 import os
 import runpy
+import tempfile
+from pathlib import Path
 import re
 import urllib.error
 import urllib.request
 from urllib.parse import quote
 from plan import DATA, ROOT
 
+GO = runpy.run_path(str(ROOT/"patches/workarounds/feeds.py"))["GO"]
+KCONFIG = runpy.run_path(str(ROOT/"patches/workarounds/kconfig.py"))
 TUIC = runpy.run_path(str(ROOT/"patches/workarounds/tuic-client.py"))
 SOURCE, OBSOLETE = TUIC["SOURCE"], TUIC["OBSOLETE"]
 FIXES = ("2a3a757d8c6f74070d486d385ddbe9bacfb207be",
          "422ec082ea360bd048d1751f55ab44b9cfe9e19a")
+CURRENT = ("两套源码","ImmortalWrt","LEDE")
 ACTIVE = "仍命中"
 CANDIDATE = "可复核撤补丁"
 REVIEW = "需人工复核"
@@ -103,13 +108,29 @@ def checks():
     yield "LEDE","dockerd",lambda:check(read("sbwml/packages_utils_dockerd","Makefile"),
         "+uci-firewall","+firewall4")
     yield "LEDE","QCA ECM",lambda:check(read(core,"package/qca/qca-nss-ecm/Makefile"),"DEPENDS:=@TARGET_qualcommax ")
-    for app in ("net/adguardhome","net/cloudflared","net/tailscale","utils/telegraf"):
+    for app in GO:
         yield "ImmortalWrt","Go · "+app.split("/")[1],lambda app=app:go(immortal["packages"],app)
     for app in ("mihomo","xray-core","upx"):
         yield "ImmortalWrt","UPX · "+app,lambda app=app:check(read("fw876/helloworld",app+"/Makefile"),
             "$(STAGING_DIR_HOST)/bin"+("" if app=="upx" else "/upx"),
             "$(HOST_BUILD_PREFIX)/bin" if app=="upx" else "$(STAGING_DIR_HOSTPKG)/bin/upx")
     yield "ImmortalWrt","Kconfig 生成器",lambda:generator(immortal["core"])
+    yield "OpenWrt main","fw4",lambda:fw4("openwrt/openwrt@main")
+    yield "OpenWrt 25.12","fw4",lambda:fw4("openwrt/openwrt@openwrt-25.12")
+    yield "OpenWrt main","Kconfig 生成器",lambda:generator("openwrt/openwrt@main")
+    yield "OpenWrt 25.12","Kconfig 生成器",lambda:generator("openwrt/openwrt@openwrt-25.12")
+    for app in GO:
+        yield "ImmortalWrt packages master","Go · "+app.split("/")[1],lambda app=app:go("immortalwrt/packages@master",app)
+    for label,key in (("ImmortalWrt 25.12","immortalwrt/immortalwrt@openwrt-25.12"),
+                      ("OpenWrt 25.12","openwrt/openwrt@openwrt-25.12")):
+        yield label,"ARM64 XOR",lambda key=key:xor_rule(key)
+
+
+def xor_rule(repo):
+    text=read(repo,"package/kernel/linux/modules/lib.mk")
+    if "xor-neon*.ko" in text:
+        return CANDIDATE,"已匹配新旧模块名，复核内核同步提交"
+    return check(text,"xor-neon.ko","xor-neon-arm64.ko")
 
 
 def ext4(repo):
@@ -129,9 +150,13 @@ def mt76(repo):
 
 
 def libssh(repo):
-    if read(repo,"libs/libssh/Makefile")==read("openwrt/packages","libs/libssh/Makefile"):
-        return CANDIDATE,"两份配方一致，仍需检查 patches 和编译"
-    return REVIEW,"配方不同，须单包编译确认是否仍需替换"
+    def directory(key):
+        name,_,branch=key.partition("@")
+        entries=api(name+"/contents/libs?ref="+quote(branch or "HEAD",safe=""))
+        return next(x["sha"] for x in entries if x["name"]=="libssh" and x["type"]=="dir")
+    if directory(repo)==directory("openwrt/packages"):
+        return CANDIDATE,"配方与附带补丁目录完全一致"
+    return ACTIVE,"目录不同，使用 OpenWrt 官方配方和补丁"
 
 
 def msd(repo):
@@ -143,16 +168,25 @@ def msd(repo):
 
 def go(repo,app):
     text=read(repo,app+"/Makefile")
+    if "PKG_BUILD_DEPENDS:=golang1.27/host" not in text:
+        return check(text,"golang1.27/host","PKG_BUILD_DEPENDS:=golang/host")
     if read(repo,"lang/golang1.27/golang/Makefile",True):
         return CANDIDATE,"已发现版本化 Go 提供者"
-    return check(text,"PKG_BUILD_DEPENDS:=golang1.27/host")
+    return ACTIVE,"仍依赖 golang1.27/host，未发现对应提供者"
 
 
 def generator(repo):
     text=read(repo,"scripts/package-metadata.pl")
-    if "next unless $package{$depend};" in text and "if ($condition) {\n\t\t\tif ($m =~ /select/)" in text:
-        return REVIEW,"补丁位置仍存在，需撤补丁复测 Kconfig 循环"
-    return REVIEW,"生成器结构已变，需复测"
+    with tempfile.TemporaryDirectory() as tmp:
+        tree=Path(tmp)
+        (tree/"scripts").mkdir()
+        (tree/"scripts/package-metadata.pl").write_text(text)
+        state=KCONFIG["rank_state"](tree)
+    if state=="present":
+        return CANDIDATE,"已包含 #26444 的依赖生成逻辑，Mihomo 冲突须独立验证"
+    if state=="needed":
+        return ACTIVE,"仍可应用 OpenWrt #26444"
+    return REVIEW,"生成器已变化，需复核 #26444"
 
 
 def probe(row):
@@ -168,16 +202,24 @@ def probe(row):
 
 def summary(rows):
     rows=list(rows)
-    attention=[r for r in rows if r[2] in (CANDIDATE,MERGED)]
+    current=[r for r in rows if r[0] in CURRENT]
+    references=[r for r in rows if r not in current]
+    attention=[r for r in current if r[2] in (CANDIDATE,MERGED)]
     lines=["## 临时修复 · 上游检查","",
            "当前检查两套源码的上游分支。命中条件仅供筛查，不能代替撤补丁编译或实机验证。",""]
-    counts=[f"{state} {sum(r[2]==state for r in rows)}" for state in
+    counts=[f"{state} {sum(r[2]==state for r in current)}" for state in
             (MERGED,CANDIDATE,ACTIVE,"跟踪中",REVIEW,UNKNOWN)]
     lines+=[" · ".join(counts),""]
     if attention:
         lines+=["**优先复核**　"+"、".join(r[0]+" "+r[1] for r in attention),""]
-    lines+=["| 范围 | 项目 | 上游状态 | 依据 |","| --- | --- | --- | --- |"]
-    lines+=["| "+" | ".join(row)+" |" for row in rows]
+    for title,subset in (("当前构建来源",current),("上游参考分支（不计入撤补丁候选）",references)):
+        if subset:
+            lines += ["### "+title,"","| 范围 | 项目 | 上游状态 | 依据 |","| --- | --- | --- |"]
+            for scope,name,state,detail in subset:
+                if subset is references and state in (CANDIDATE,MERGED):
+                    state="参考分支已有对应改动"
+                lines.append(f"| {scope} | {name} | {state} | {detail} |")
+            lines.append("")
     lines+=["","fw4 逐项检查 "+"、".join(f"[{s[:7]}](https://github.com/openwrt/firewall4/commit/{s})" for s in FIXES)+"。不修改源码版本。"]
     return "\n".join(lines)+"\n"
 
@@ -187,7 +229,7 @@ if __name__=="__main__":
         results=list(workers.map(probe,checks()))
     report=summary(results)
     for scope,name,state,_ in results:
-        if state in (MERGED,CANDIDATE):
+        if state in (MERGED,CANDIDATE) and scope in CURRENT:
             print(f"::notice title=临时修复复核::{scope} {name} · {state}")
         elif state==UNKNOWN:
             print(f"::warning title=未能检查上游::{scope} {name}")
