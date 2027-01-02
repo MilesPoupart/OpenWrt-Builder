@@ -15,6 +15,7 @@ from urllib.parse import quote
 from plan import DATA, ROOT
 
 APK = runpy.run_path(str(ROOT/"patches/workarounds/luci-apk-version.py"))
+LEDE_APK = runpy.run_path(str(ROOT/"patches/workarounds/lede_apk.py"))
 GO = runpy.run_path(str(ROOT/"patches/workarounds/feeds.py"))["GO"]
 KCONFIG = runpy.run_path(str(ROOT/"patches/workarounds/kconfig.py"))
 TUIC = runpy.run_path(str(ROOT/"patches/workarounds/tuic-client.py"))
@@ -99,6 +100,18 @@ def apk_version(name):
     return (CANDIDATE, "请验证上游 APK") if valid else (REVIEW, "版本声明已变化")
 
 
+def arm_apk(core):
+    # Do not run remote shell code in a probe. Changed syntax warrants review.
+    converter = read(core, "scripts/apk-version.sh", True)
+    if not converter or "[0-9a-f]{7,}" not in converter:
+        return REVIEW, "LEDE 版本转换已变，请验证四位架构码"
+    hit = [name for name in LEDE_APK["PACKAGES"] if LEDE_APK["affected"](
+        read("linkease/nas-packages", "network/services/"+name+"/Makefile"))]
+    if not hit:
+        return CANDIDATE, "旧架构码写法已消失，请验证 ARM64 APK"
+    return ACTIVE, "仍使用四位架构码的包　"+"、".join(hit)
+
+
 def checks():
     for name in APK["RECIPES"]:
         yield "两套源码",name,lambda n=name:apk_version(n)
@@ -112,6 +125,7 @@ def checks():
     for label,spec in (("LEDE",lede),("ImmortalWrt",immortal)):
         yield label,"fw4",lambda spec=spec:fw4(spec["core"])
     core=lede["core"]
+    yield "LEDE","ARM64 APK 版本",lambda:arm_apk(core)
     yield "LEDE","ext4 根分区",lambda:ext4(core)
     yield "LEDE","mt76",lambda:mt76(core)
     yield "LEDE","libssh",lambda:libssh(lede["packages"])

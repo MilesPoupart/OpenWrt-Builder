@@ -34,6 +34,70 @@ class ApkPool(unittest.TestCase):
                 with patch.object(upstream, "read", return_value=after):
                     self.assertEqual(upstream.apk_version(name)[0], upstream.CANDIDATE)
 
+    def test_arm_apk_probe(self):
+        recipe = "ARCH_HEXCODE=aa64\nPKG_SOURCE_VERSION:=$(ARCH_HEXCODE)\n"
+        with patch.object(upstream, "read", side_effect=["[0-9a-f]{7,}"]+[recipe]*3):
+            self.assertEqual(upstream.arm_apk("lede")[0], upstream.ACTIVE)
+        with patch.object(upstream, "read", return_value="unknown"):
+            self.assertEqual(upstream.arm_apk("lede")[0], upstream.REVIEW)
+        self.assertEqual(upstream.LEDE_APK["repair"](recipe+"PKG_APK_VERSION:=1.0-r1"),
+                         recipe+"PKG_APK_VERSION:=1.0-r1")
+
+    @unittest.skipUnless(sys.platform=="linux", "GNU Make")
+    def test_arm_apk_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp).resolve()
+            name = "ddnsto"
+            recipe = tree/"package/community"/name/"Makefile"
+            recipe.parent.mkdir(parents=True)
+            original = ("PKG_SOURCE_DATE:=4.2.9\nPKG_RELEASE:=2\nARCH_HEXCODE=aa64\n"
+                        "PKG_SOURCE_VERSION:=$(ARCH_HEXCODE)\n"
+                        "APK_VERSION_ddnsto:=$(or $(PKG_APK_VERSION),original)\n")
+            repair = upstream.LEDE_APK["repair"]
+            recipe.write_text(repair(original))
+            self.assertEqual(repair(recipe.read_text()), recipe.read_text())
+            for arch, apk, expected in [("aa64","y","4.2.9~aa64-r2"),("aa64","","original"),
+                                        ("8664","y","original")]:
+                with patch.dict(os.environ, CONFIG_USE_APK=apk):
+                    recipe.write_text(repair(original).replace("ARCH_HEXCODE=aa64", "ARCH_HEXCODE="+arch))
+                    self.assertEqual(list(build.verify_config.dynamic_versions(tree, {"PACKAGE_ddnsto":"y"})),
+                                     [(name, expected)])
+            self.assertEqual(list(build.verify_config.dynamic_versions(tree, {})), [])
+
+    @unittest.skipUnless(sys.platform=="linux", "GNU Make")
+    def test_dynamic_linkease_before_make(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp)
+            (tree/"tmp").mkdir()
+            (tree/"scripts").mkdir()
+            (tree/"scripts/apk-version.sh").write_text("cat\n")
+            (tree/"tmp/.packageinfo").write_text("Package: ddnsto\nVersion: 2\n")
+            (tree/".config").write_text("CONFIG_USE_APK=y\nCONFIG_TARGET_rockchip=y\nCONFIG_PACKAGE_ddnsto=y\n")
+            apk = tree/"apk"
+            apk.write_text('#!/bin/sh\necho "$3"\nexit 1\n')
+            apk.chmod(0o755)
+            with patch("verify_config.dynamic_versions", return_value=[("ddnsto","4.2.9-aa64-r2")]):
+                with self.assertRaisesRegex(ValueError,"4.2.9-aa64-r2: ddnsto"):
+                    apk_versions(tree, apk)
+
+    @unittest.skipUnless(sys.platform=="linux", "GNU Make")
+    def test_luci_origin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp).resolve()
+            feed = tree/"customfeeds/luci"
+            app = feed/"applications/a"
+            app.mkdir(parents=True)
+            (tree/"alias").symlink_to(app)
+            mk = feed/"luci.mk"
+            mk.write_text("define findrev\nfallback\nendef\nPKG_PO_VERSION?=$(call findrev)\n")
+            origins = {"customfeeds/luci": ("feed","a"), "customfeeds/luci/applications/a": ("app","b")}
+            with patch.object(build.sources, "luci_revision", side_effect=lambda key,sha:key):
+                build.customize.luci_versions(tree, origins)
+            for cwd, expected in [(feed,"feed"),(tree/"alias","app"),(tree,"fallback")]:
+                out = subprocess.check_output(["make","-sn","-f",str(mk),"-f","-","TOPDIR="+str(tree),"probe"],
+                    input="probe:\n\t$(info VERSION=$(PKG_PO_VERSION))\n\t@:\n",cwd=cwd,text=True)
+                self.assertIn("VERSION="+expected, out)
+
     def test_version_guard(self):
         with tempfile.TemporaryDirectory() as tmp:
             tree = Path(tmp)
@@ -56,7 +120,7 @@ class ApkPool(unittest.TestCase):
             for tree, choice in ((old, "y"), (new, "m")):
                 tree.mkdir()
                 (tree/".config").write_text("CONFIG_KERNEL_DEBUG_INFO="+choice+"\n")
-            self.assertFalse(build.stages.compatible(old, new, plan("all","lite")[0]))
+            self.assertFalse(build.stages.compatible(old, new))
 
     def test_pool_boundaries(self):
         for docker in ("disabled","enabled","both"):
@@ -114,6 +178,7 @@ class ApkPool(unittest.TestCase):
             result = subprocess.run(["bash",runner],cwd=work,env=env,capture_output=True)
             self.assertEqual(result.returncode,1)
             self.assertIn("package/community/demo",summary.read_text())
+            self.assertIn(b"::error::ERROR: package/community/demo failed to build", result.stdout)
 
     @unittest.skipUnless(sys.platform=="linux", "LEDE converter")
     def test_legacy_dump(self):

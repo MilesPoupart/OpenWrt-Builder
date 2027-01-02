@@ -17,6 +17,7 @@ COMMON = {
     "luci-app-ipsec-server": COMMUNITY+"luci-app-ipsec-server/Makefile",
 }
 LEDE = {
+    **{name: COMMUNITY+name+"/Makefile" for name in ("ddnsto","linkease","linkease-common-bin")},
     "base-files": "package/base-files/files/lib/preinit/80_mount_root",
     "kmod-mt76-usb": "package/kernel/mt76/Makefile",
     "libssh": PACKAGES+"libs/libssh",

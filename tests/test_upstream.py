@@ -29,7 +29,7 @@ class Upstream(unittest.TestCase):
 
     def test_scope_and_probes(self):
         checks=list(upstream.checks())
-        self.assertEqual(len({(scope,name) for scope,name,_ in checks}),33)
+        self.assertEqual(len({(scope,name) for scope,name,_ in checks}),34)
         with patch("upstream.read",return_value="disable_usb_sg=1"):
             self.assertEqual(upstream.mt76("lede")[0],upstream.CANDIDATE)
         with patch("upstream.read",return_value="unrelated"):

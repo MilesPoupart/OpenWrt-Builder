@@ -50,6 +50,23 @@ def lite_pool(group, config):
         raise ValueError(f"Full applications pulled into Lite pool: {extra}")
 
 
+def dynamic_versions(tree, selected):
+    """LEDE's DUMP has only the release for these three architecture-specific packages."""
+    for name in ("ddnsto", "linkease", "linkease-common-bin"):
+        if selected.get("PACKAGE_"+name) not in ("y", "m"):
+            continue
+        directory = tree/"package/community"/name
+        # Read the very variable used for --info version; no package targets run.
+        result = subprocess.run(
+            ["make", "-sn", "TOPDIR="+str(tree.resolve()), "-f", "Makefile", "-f", "-", "builder-version"],
+            cwd=directory, text=True, check=True, stdout=subprocess.PIPE,
+            input="builder-version:\n\t$(info BUILDER_VERSION=$(APK_VERSION_"+name+"))\n\t@:\n")
+        versions = re.findall(r"(?m)^BUILDER_VERSION=(\S+)$", result.stdout)
+        if len(versions) != 1:
+            raise ValueError("APK 版本预检失败，无法读取 "+name)
+        yield name, versions[0]
+
+
 def apk_versions(tree, apk=None, config=None):
     """Check concrete versions with the host APK after tools, before package make."""
     selected = symbols((config or tree/".config").read_text())
@@ -72,15 +89,18 @@ def apk_versions(tree, apk=None, config=None):
         # DUMP may contain x, <LINUX_VERSION>, or IPK-only v-prefixed labels.
         if version and re.fullmatch(r"[0-9][0-9a-zA-Z._+~-]*", version[1]):
             versions.setdefault(version[1], []).append(name)
-    if not versions:
-        raise ValueError("No concrete APK versions found")
-    if legacy:
+    if legacy and versions:
         converted = subprocess.run(["sh",converter],text=True,check=True,capture_output=True,
                                    input="\n".join(versions)+"\n").stdout.splitlines()
         normalized = {}
         for version, names in zip(converted, versions.values(), strict=True):
             normalized.setdefault(version, []).extend(names)
         versions = normalized
+    if legacy and selected.get("TARGET_rockchip") == "y":
+        for name, version in dynamic_versions(tree, selected):
+            versions.setdefault(version, []).append(name)
+    if not versions:
+        raise ValueError("No concrete APK versions found")
     keys = sorted(versions)
     for start in range(0,len(keys),200):
         result = subprocess.run([apk,"version","--check",*keys[start:start+200]],
@@ -88,4 +108,4 @@ def apk_versions(tree, apk=None, config=None):
         if result.returncode:
             errors = [f"{v}: {', '.join(versions[v])}" for v in result.stdout.splitlines() if v in versions]
             raise ValueError("APK 版本预检失败 " + (" / ".join(errors[:12]) or result.stderr[:300] or f"apk exited {result.returncode}"))
-    print(f"APK 版本预检通过，共 {len(keys)} 种已展开的数字开头版本")
+    print(f"APK 版本预检通过，共 {len(keys)} 种已核验版本")

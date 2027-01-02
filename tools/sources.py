@@ -2,6 +2,7 @@
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+from datetime import datetime, timezone
 import json
 import os
 import re
@@ -97,6 +98,13 @@ def unchanged(previous):
         return all(list(workers.map(matches, previous)))
 
 
+def luci_revision(cache, sha):
+    # Match luci.mk's UTC year, day of year, seconds since midnight and short hash.
+    epoch = int(subprocess.check_output(["git", "-C", cache, "show", "-s", "--format=%ct", sha]))
+    date = datetime.fromtimestamp(epoch, timezone.utc)
+    return f"{date:%y.%j}.{epoch % 86400:05d}~{sha[:7]}"
+
+
 def export(key, target, part=None, core=False):
     tree = Path(os.environ["TREE"]).resolve()
     dest = Path(target).resolve()
@@ -118,6 +126,7 @@ def export(key, target, part=None, core=False):
         subprocess.run(["tar","-x","-C",dest],stdin=arc.stdout,check=True)
         if arc.wait():
             raise RuntimeError(f"Cannot export {key}:{part}")
+    return cache, sha
 
 
 if __name__ == "__main__":

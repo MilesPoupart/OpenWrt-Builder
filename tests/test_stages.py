@@ -104,6 +104,38 @@ class PhaseTests(unittest.TestCase):
             (d/".config").write_text("CONFIG_TARGET_"+name+"=y\n")
         self.assertFalse(stages.compatible(self.work/"old",self.work/"fresh"))
 
+    def test_stale_icu(self):
+        config={"PACKAGE_samba4-libs":"y"}
+        lib=self.work/"staging_dir/target-test/usr/lib/libicuuc.so.78"
+        lib.parent.mkdir(parents=True)
+        self.assertFalse(stages.stale_icu(self.work,config))
+        lib.touch()
+        self.assertTrue(stages.stale_icu(self.work,config))
+        self.assertFalse(stages.stale_icu(self.work,dict(config,PACKAGE_icu="m")))
+        self.assertFalse(stages.stale_icu(self.work,{}))
+
+    def test_icu_residue_after_feed_change_uses_fresh_pool(self):
+        self.phase("prepare")
+        pending = next(self.group.glob("*.pending"))
+        meta = json.loads(pending.read_text())
+        old = Path(meta["path"])
+        meta["hashes"] = {}
+        ref = pending.with_suffix(".json")
+        resume.save(ref, meta)
+        pending.unlink()
+        os.environ["GITHUB_RUN_ID"] = "830"
+        def refreshed(g, tree, path):
+            path.replace(pending)
+            (tree/".config").write_text("CONFIG_PACKAGE_samba4-libs=y\n")
+            lib = tree/"staging_dir/target-test/usr/lib/libicuuc.so"
+            lib.parent.mkdir(parents=True)
+            lib.touch()
+        with patch.object(build.sources, "unchanged", return_value=False), \
+             patch.object(build, "refresh", side_effect=refreshed):
+            self.phase("prepare")
+        self.assertNotEqual(json.loads(pending.read_text())["path"], str(old))
+        self.assertTrue(old.exists())
+
     def test_make_contract(self):
         f=self.work/"Makefile"
         f.write_text("world:\n")

@@ -41,7 +41,28 @@ def rockchip_defaults(tree):
     file.write_text(text.replace(anchor, rule+"\n"+anchor))
 
 
-def customize(g, tree):
+def luci_versions(tree, origins):
+    """Archived sources have no Git history. Only replace LuCI's default lookup."""
+    mk = tree/"customfeeds/luci/luci.mk"
+    text = mk.read_text()
+    anchor = "define findrev\n"
+    if text.count(anchor) != 1 or "define builder_findrev" in text:
+        raise ValueError("Review upstream LuCI version lookup")
+    # Match nested recipes and feed symlinks. Prefer overlays to their parent feed.
+    versions = {}
+    lines = ["builder_path := $(patsubst $(realpath $(TOPDIR))/%,%,$(realpath $(CURDIR)))"]
+    for path, source in sorted(origins.items(), key=lambda item: -len(item[0])):
+        if source not in versions:
+            versions[source] = sources.luci_revision(*source)
+        lines.extend([f"ifneq ($(filter {path} {path}/%,$(builder_path)),)",
+                      f"builder_rev ?= {versions[source]}", "endif"])
+    lines.extend(["findrev = $(if $(builder_rev),$(builder_rev),$(call builder_findrev,$(1)))",
+                  "define builder_findrev", ""])
+    mk.write_text(text.replace(anchor, "\n".join(lines)))
+
+
+def customize(g, tree, luci_source):
+    origins = {"customfeeds/luci": luci_source}
     if g["distro"] == "lede" and g["board"] == "rockchip":
         rockchip_defaults(tree)
     for path, repo, sub in entries(g["distro"],g["board"]):
@@ -51,7 +72,10 @@ def customize(g, tree):
         if path.startswith("customfeeds/") and dest.is_dir():
             shutil.rmtree(dest)
         if repo!="-":
-            sources.export(repo,dest,*sub)
+            source = sources.export(repo,dest,*sub)
+            if path.startswith(("customfeeds/luci/", "package/community/")):
+                origins[path] = source
+    luci_versions(tree, origins)
     before = workaround_report.snapshot(tree,g["distro"])
     community = tree/"package/community"
     for script in ("patches/workarounds/luci-menu/openvpn-server.py","scripts/luci_menus.py"):

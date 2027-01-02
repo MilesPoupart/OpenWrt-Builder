@@ -12,9 +12,20 @@ case "$PHASE" in
     firmware) [[ $STAGE == image ]] || unset GITHUB_STEP_SUMMARY ;;
     *) unset GITHUB_STEP_SUMMARY ;;
 esac
+# Surface the first definite package failure while other make jobs drain.
+show_failures() {
+    awk '{
+        print
+        if (!reported && match($0, /ERROR: (package|tools|toolchain|target)\/[a-zA-Z0-9_.\/+-]+ failed to build/)) {
+            print "::error::" substr($0, RSTART, RLENGTH)
+            reported=1
+        }
+        fflush()
+    }'
+}
 if python3 -u tools/build.py "$STAGE" --phase "$PHASE" --group "$GROUP" \
     --scope "$SCOPE" --custom "$PAIRS" --preset "$PRESET" --docker "$DOCKER_MODE" \
-    --mode "$MODE" "${flags[@]}" 2>&1 | tee "$log"; then
+    --mode "$MODE" "${flags[@]}" 2>&1 | tee "$log" | show_failures; then
     exit 0
 fi
 {

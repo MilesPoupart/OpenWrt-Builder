@@ -93,12 +93,11 @@ def lite_exclusions(g, cfg=()):
             | {"luci-app-"+app for app in apps}) - allowed
 
 
-def render(g, ib=True, *, legacy_pool=False):
+def render(g, ib=True):
     files = ["common", g["distro"], g["distro"]+"-"+g["board"]]
     cfg = symbols("\n".join((ROOT/"config"/(name+".config")).read_text() for name in files))
-    # Legacy seeds are only replayed to identify interrupted pre-split pools.
-    excluded = set() if legacy_pool else lite_exclusions(g, cfg)
-    if not legacy_pool and not any(i["docker"] for i in g["images"]):
+    excluded = lite_exclusions(g, cfg)
+    if not any(i["docker"] for i in g["images"]):
         excluded.update(DATA["docker"])
     if excluded:
         # Drop seed overrides as well as app selections. Kconfig can still
