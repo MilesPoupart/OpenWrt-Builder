@@ -75,10 +75,43 @@ def symbols(text):
     return result
 
 
-def render(g, ib=True):
+def lite_exclusions(g, cfg=()):
+    if any(i["version"] == "full" for i in g["images"]):
+        return set()
+    apps = set(DATA["full_apps"] + DATA[g["board"]+"_full_apps"])
+    apps.update(DATA["source_full_apps"].get(g["distro"]+"-"+g["board"], []))
+    for dev in g["devices"]:
+        apps.update(DATA["device_full_apps"].get(dev, []))
+    # Old seeds can also enable applications outside the published menu.
+    allowed = {p for i in g["images"] for p in i["required"]}
+    if any(i["docker"] for i in g["images"]):
+        allowed.add("luci-app-dockerman")
+    seeded = {k[len("PACKAGE_"):] for k in cfg
+              if re.fullmatch(r"PACKAGE_luci-app-[a-z0-9+._-]+", k)
+              and k.rsplit("_", 1)[0] not in cfg}
+    return (seeded | set(DATA["full_packages"]) | set(DATA["full_optional_backends"])
+            | {"luci-app-"+app for app in apps}) - allowed
+
+
+def render(g, ib=True, *, legacy_pool=False):
     files = ["common", g["distro"], g["distro"]+"-"+g["board"]]
     cfg = symbols("\n".join((ROOT/"config"/(name+".config")).read_text() for name in files))
-    for pkg in DATA["excluded_packages"]:
+    # Legacy seeds are only replayed to identify interrupted pre-split pools.
+    excluded = set() if legacy_pool else lite_exclusions(g, cfg)
+    if not legacy_pool and not any(i["docker"] for i in g["images"]):
+        excluded.update(DATA["docker"])
+    if excluded:
+        # Drop seed overrides as well as app selections. Kconfig can still
+        # select a backend required by a retained application.
+        apps = sorted(p.removeprefix("luci-app-") for p in excluded if p.startswith("luci-app-"))
+        prefixes = tuple("PACKAGE_luci-app-"+a+"_" for a in apps)
+        for key in list(cfg):
+            if key.startswith(prefixes):
+                del cfg[key]
+        for app in apps:
+            for lang in ("zh-cn", "zh-tw"):
+                cfg["PACKAGE_luci-i18n-"+app+"-"+lang] = "n"
+    for pkg in sorted(excluded | set(DATA["excluded_packages"])):
         cfg["PACKAGE_"+pkg] = "n"
     prefix = "TARGET_" + g["board"] + "_" + g["sub"]
     if cfg.get(prefix) != "y":
@@ -129,4 +162,5 @@ def requested_packages(image, names):
         return selected
     implicit = {"libQt6Xml", "rblibtorrent", "libtorrent-rasterbar",
                 "owntone", "libffmpeg-full", "luci-lib-chartjs"}
+    implicit.update(DATA["full_optional_backends"])
     return [p for p in selected if p not in implicit and not re.fullmatch(r"node[0-9]*", p)]

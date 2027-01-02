@@ -1,4 +1,6 @@
 """Report only observed source changes, package selection and build evidence."""
+from contextlib import nullcontext
+import sys
 import hashlib
 import json
 import os
@@ -8,6 +10,8 @@ COMMUNITY = "package/community/"
 HELLO = COMMUNITY + "helloworld/"
 PACKAGES = "customfeeds/packages/"
 COMMON = {
+    "luci-i18n-aliyundrive-webdav-zh-cn": COMMUNITY+"luci-app-aliyundrive-webdav/Makefile",
+    "luci-theme-design": COMMUNITY+"luci-theme-design/Makefile",
     "tuic-client": HELLO+"tuic-client/patches/001-Fix-rust-stable-build.patch",
     "luci-app-openvpn-server": COMMUNITY+"luci-app-openvpn-server/Makefile",
     "luci-app-ipsec-server": COMMUNITY+"luci-app-ipsec-server/Makefile",
@@ -47,15 +51,13 @@ def record(tree, distro, before):
 
 
 def artifacts(tree):
-    if not os.getenv("GITHUB_STEP_SUMMARY"):
-        return {}
     return {p: p.stat().st_mtime_ns for p in (tree/"bin").rglob("*.apk")}
 
 
 def summary(tree, group, prior=None, phase="imagebuilder"):
     dest = os.getenv("GITHUB_STEP_SUMMARY")
     log = tree.parent/"workarounds.json"
-    if not dest or not log.exists():
+    if not log.exists():
         return
     changes = json.loads(log.read_text())
     config = symbols((tree/".config").read_text())
@@ -64,7 +66,7 @@ def summary(tree, group, prior=None, phase="imagebuilder"):
     def names(values):
         return "、".join(values) or "无"
 
-    with open(dest,"a",encoding="utf8") as out:
+    with (open(dest,"a",encoding="utf8") if dest else nullcontext(sys.stdout)) as out:
         if prior is None:
             print(f"\n### {group} 临时修复\n",file=out)
             print(f"- 当前源码树中有改动的项目　{names(changes)}",file=out)

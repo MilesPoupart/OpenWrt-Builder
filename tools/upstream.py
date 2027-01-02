@@ -14,6 +14,7 @@ import urllib.request
 from urllib.parse import quote
 from plan import DATA, ROOT
 
+APK = runpy.run_path(str(ROOT/"patches/workarounds/luci-apk-version.py"))
 GO = runpy.run_path(str(ROOT/"patches/workarounds/feeds.py"))["GO"]
 KCONFIG = runpy.run_path(str(ROOT/"patches/workarounds/kconfig.py"))
 TUIC = runpy.run_path(str(ROOT/"patches/workarounds/tuic-client.py"))
@@ -86,7 +87,21 @@ def tuic():
     return ACTIVE,"TUIC 2.1.0 仍带旧 Rust 补丁"
 
 
+def apk_version(name):
+    recipe = read(*APK["RECIPES"][name])
+    if APK["repair"](name, recipe) != recipe:
+        return ACTIVE, "上游仍使用旧版本格式"
+    if name == "luci-theme-design":
+        valid = re.search(r"(?m)^PKG_VERSION\s*:?=\s*\d+(?:\.\d+)+(?:-r\d+)?$", recipe)
+    else:
+        valid = ("PKG_PO_VERSION" not in recipe or
+                 "PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)" in recipe)
+    return (CANDIDATE, "请验证上游 APK") if valid else (REVIEW, "版本声明已变化")
+
+
 def checks():
+    for name in APK["RECIPES"]:
+        yield "两套源码",name,lambda n=name:apk_version(n)
     lede=DATA["distros"]["lede"]
     immortal=DATA["distros"]["immortal"]
     yield "两套源码","TUIC",tuic
@@ -214,12 +229,14 @@ def summary(rows):
         lines+=["**优先复核**　"+"、".join(r[0]+" "+r[1] for r in attention),""]
     for title,subset in (("当前构建来源",current),("上游参考分支（不计入撤补丁候选）",references)):
         if subset:
-            lines += ["### "+title,"","| 范围 | 项目 | 上游状态 | 依据 |","| --- | --- | --- |"]
+            lines += [f"<details><summary>{title}（{len(subset)} 项）</summary>", "",
+                      "| 范围 | 项目 | 上游状态 | 依据 |","| --- | --- | --- | --- |"]
             for scope,name,state,detail in subset:
                 if subset is references and state in (CANDIDATE,MERGED):
                     state="参考分支已有对应改动"
-                lines.append(f"| {scope} | {name} | {state} | {detail} |")
-            lines.append("")
+                cells = (s.replace("|", r"\|").replace("\n", " ") for s in (scope,name,state,detail))
+                lines.append("| " + " | ".join(cells) + " |")
+            lines.extend(["", "</details>", ""])
     lines+=["","fw4 逐项检查 "+"、".join(f"[{s[:7]}](https://github.com/openwrt/firewall4/commit/{s})" for s in FIXES)+"。不修改源码版本。"]
     return "\n".join(lines)+"\n"
 

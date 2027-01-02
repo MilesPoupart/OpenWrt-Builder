@@ -4,6 +4,14 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 flags=()
 if [[ $SPLIT == true ]]; then flags+=(--split); fi
 log="$RUNNER_TEMP/builder-$PHASE.log"
+# Keep the job graph and rerun boundaries. Only preparation and errors
+# need separate cards. Timings and disk readings stay in the step log.
+summary=$GITHUB_STEP_SUMMARY
+case "$PHASE" in
+    prepare|verify) ;;
+    firmware) [[ $STAGE == image ]] || unset GITHUB_STEP_SUMMARY ;;
+    *) unset GITHUB_STEP_SUMMARY ;;
+esac
 if python3 -u tools/build.py "$STAGE" --phase "$PHASE" --group "$GROUP" \
     --scope "$SCOPE" --custom "$PAIRS" --preset "$PRESET" --docker "$DOCKER_MODE" \
     --mode "$MODE" "${flags[@]}" 2>&1 | tee "$log"; then
@@ -13,6 +21,10 @@ fi
     printf '\n**%s / %s 失败**\n\n' "$GROUP" "$PHASE"
     grep -Eo 'ERROR: (package|tools|toolchain|target)/[a-zA-Z0-9_./+-]+ failed to build' "$log" |
         sort -u | head -20 | sed 's/^/- /' || true
+    if [[ $PHASE == packages ]]; then
+        echo '请查看步骤日志中的 APK 预检结果或编译机对应包的 logs/package/…/compile.txt。'
+        grep -F 'ValueError: APK 版本预检失败' "$log" | head -1 | cut -c1-600 || true
+    fi
     if grep -Fq 'Missing or damaged image pair' "$log"; then
         echo '本机镜像不完整，请重跑 firmware 作业，生成缺失的镜像对。'
     elif grep -Fq 'Re-run prepare' "$log"; then
@@ -20,5 +32,5 @@ fi
     else
         echo '临时故障可重跑失败作业。更新源码或修复脚本后，请新建增量运行。'
     fi
-} >> "$GITHUB_STEP_SUMMARY"
+} >> "$summary"
 exit 1

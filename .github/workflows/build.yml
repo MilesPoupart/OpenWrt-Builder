@@ -64,6 +64,7 @@ env:
 
 jobs:
   plan:
+    name: 构建计划与上游检查
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -101,16 +102,10 @@ jobs:
           path: plan.json
           if-no-files-found: error
           retention-days: 7
-  upstream:
-    name: Check upstream workarounds
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Check temporary fixes and firewall4
+      - name: 检查上游修复及 fw4
+        if: github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/upstream.py
@@ -152,6 +147,7 @@ jobs:
           retention-days: 1
 
   prefetch:
+    name: 增量下载与中转
     outputs:
       digest: ${{ steps.transfer.outputs.digest }}
       channel: ${{ steps.transfer.outputs.channel }}
@@ -227,6 +223,7 @@ jobs:
       - run: python3 tools/relay.py receive
 
   build:
+    name: ${{ matrix.group }}
     needs: [plan, receive]
     if: >-
       always() && !cancelled() && needs.plan.result == 'success' && github.ref == 'refs/heads/main' &&

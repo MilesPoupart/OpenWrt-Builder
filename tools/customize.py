@@ -27,7 +27,23 @@ def entries(distro, board):
             yield path, repo, sub
 
 
+def rockchip_defaults(tree):
+    # LEDE forces router defaults to m for per-device rootfs. Let the
+    # Builder app list select LuCI apps and the optional Design theme.
+    file = tree/"target/linux/rockchip/Makefile"
+    anchor = "$(eval $(call BuildTarget))"
+    rule = "DEFAULT_PACKAGES := $(filter-out luci-app-% luci-theme-design,$(DEFAULT_PACKAGES))"
+    text = file.read_text()
+    if rule in text:
+        return
+    if text.count(anchor) != 1:
+        raise ValueError("Review LEDE Rockchip default package selection")
+    file.write_text(text.replace(anchor, rule+"\n"+anchor))
+
+
 def customize(g, tree):
+    if g["distro"] == "lede" and g["board"] == "rockchip":
+        rockchip_defaults(tree)
     for path, repo, sub in entries(g["distro"],g["board"]):
         dest = tree/path
         if dest.resolve()!=dest or tree not in dest.parents:

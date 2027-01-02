@@ -1,9 +1,10 @@
 """Permanent checks shared by fresh, incremental and image-only builds."""
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
-from plan import symbols
+from plan import symbols, lite_exclusions
 
 
 def check_log(text):
@@ -37,3 +38,54 @@ def verify(tree):
         output = Path(tmp) / "again.config"
         resolve(tree, ".config", output)
         compare((tree/".config").read_text(), output.read_text())
+
+
+def lite_pool(group, config):
+    # Image-only runs can intentionally reuse a full pool. Enforce this
+    # invariant only on a freshly resolved seed, including module selections.
+    extra = sorted(pkg for pkg in lite_exclusions(group)
+                   if pkg.startswith(("luci-app-", "luci-theme-"))
+                   and config.get("PACKAGE_"+pkg) in ("y", "m"))
+    if extra:
+        raise ValueError(f"Full applications pulled into Lite pool: {extra}")
+
+
+def apk_versions(tree, apk=None, config=None):
+    """Check concrete versions with the host APK after tools, before package make."""
+    selected = symbols((config or tree/".config").read_text())
+    if selected.get("USE_APK") != "y":
+        return
+    apk = apk or tree/"staging_dir/host/bin/apk"
+    metadata = (tree/"tmp/.packageinfo").read_text(errors="replace")
+    # LEDE dumps legacy IPK versions. Non-LuCI recipes can also override
+    # PKG_APK_VERSION privately, so don't validate their intermediate strings.
+    converter = tree/"scripts/apk-version.sh"
+    legacy = converter.is_file()
+    versions = {}
+    for record in re.split(r"(?m)^Package: ", metadata)[1:]:
+        name = record.partition("\n")[0]
+        if legacy and not name.startswith("luci-"):
+            continue
+        if selected.get("PACKAGE_"+name) not in ("y","m"):
+            continue
+        version = re.search(r"(?m)^Version: ([^\n]+)$", record)
+        # DUMP may contain x, <LINUX_VERSION>, or IPK-only v-prefixed labels.
+        if version and re.fullmatch(r"[0-9][0-9a-zA-Z._+~-]*", version[1]):
+            versions.setdefault(version[1], []).append(name)
+    if not versions:
+        raise ValueError("No concrete APK versions found")
+    if legacy:
+        converted = subprocess.run(["sh",converter],text=True,check=True,capture_output=True,
+                                   input="\n".join(versions)+"\n").stdout.splitlines()
+        normalized = {}
+        for version, names in zip(converted, versions.values(), strict=True):
+            normalized.setdefault(version, []).extend(names)
+        versions = normalized
+    keys = sorted(versions)
+    for start in range(0,len(keys),200):
+        result = subprocess.run([apk,"version","--check",*keys[start:start+200]],
+                                text=True, capture_output=True)
+        if result.returncode:
+            errors = [f"{v}: {', '.join(versions[v])}" for v in result.stdout.splitlines() if v in versions]
+            raise ValueError("APK 版本预检失败 " + (" / ".join(errors[:12]) or result.stderr[:300] or f"apk exited {result.returncode}"))
+    print(f"APK 版本预检通过，共 {len(keys)} 种已展开的数字开头版本")

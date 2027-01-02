@@ -2,11 +2,13 @@
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 import time
 
 import disk_budget as budget
 import resume
-from plan import symbols
+from plan import symbols, render
+from verify_config import resolve
 
 PHASES = ("prepare", "toolchain", "kernel", "packages", "imagebuilder")
 GOALS = {"toolchain": "toolchain", "kernel": "target", "packages": "package"}
@@ -46,10 +48,22 @@ def candidates(group):
             continue
 
 
-def compatible(tree, fresh):
-    # Only compare actual build inputs. The old Builder may predate phase metadata.
-    if symbols((tree/".config").read_text()) != symbols((fresh/".config").read_text()):
-        return False
+def compatible(tree, fresh, group=None):
+    old = symbols((tree/".config").read_text())
+    new = symbols((fresh/".config").read_text())
+    if old != new:
+        # Only adopt the exact former seed for this same Lite request.
+        if not group or any(i["version"] != "lite" for i in group["images"]):
+            return False
+        protected = ("TARGET_", "KERNEL_", "GCC_", "BINUTILS_", "LIBC_", "TOOLCHAIN_")
+        if any(old.get(k) != new.get(k) for k in old.keys() | new.keys() if k.startswith(protected)):
+            return False
+        with tempfile.TemporaryDirectory(dir=fresh.parent) as directory:
+            seed, resolved = Path(directory)/"legacy", Path(directory)/"resolved"
+            seed.write_text(render(group, legacy_pool=True))
+            resolve(fresh, seed, resolved)
+            if symbols(resolved.read_text()) != old:
+                return False
     for name in ("rules.mk","include","tools","toolchain","target"):
         check = subprocess.run(["rsync","-rlcni","--delete",str(fresh/name),str(tree)+"/"],
                                capture_output=True,check=True)

@@ -8,7 +8,7 @@ import tempfile
 
 from build import check_symbols
 from plan import plan, render, symbols
-from verify_config import resolve, compare
+from verify_config import resolve, compare, lite_pool
 
 
 def cases(group):
@@ -39,6 +39,7 @@ def replay(g, tree, top, tmp):
     compare(first.read_text(), second.read_text())
     c = symbols(first.read_text())
     check_symbols(g, c)
+    lite_pool(g, c)
     if top:
         compare(old2.read_text(), first.read_text())
         equal = "yes"

@@ -25,7 +25,7 @@ TEST = "zsh-users/zsh-autosuggestions"
 
 def message(text):
     print(text,flush=True)
-    if os.getenv("GITHUB_STEP_SUMMARY"):
+    if os.getenv("GITHUB_STEP_SUMMARY") and os.getenv("GITHUB_JOB") not in ("inventory","receive"):
         with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
             print(text,file=f)
 

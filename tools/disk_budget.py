@@ -16,7 +16,7 @@ ACTIVE = ContextVar("space_watch", default=None)
 
 def note(text):
     print(text, file=sys.stderr, flush=True)
-    if os.getenv("GITHUB_STEP_SUMMARY"):
+    if os.getenv("GITHUB_STEP_SUMMARY") and os.getenv("GITHUB_JOB") not in ("inventory","receive"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as out:
             print(text + "\n", file=out)
 
