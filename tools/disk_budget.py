@@ -98,10 +98,11 @@ def estimate(work, g, stage, warm=False):
 
 def preflight(work, groups, mode, stage, fingerprint):
     # Groups run serially, but each fresh pool remains allocated for the next group.
+    from stages import candidates
     retained = total = 0
     for g in groups:
         ref = work/g["id"]/(fingerprint(g)+".json")
-        warm = mode == "incremental" and ref.is_file()
+        warm = mode == "incremental" and (ref.is_file() or any(candidates(ref.parent)))
         required, why = estimate(work,g,stage,warm)
         note(f"{profile(g)} · {why} {required} GiB（含安全余量）。")
         total = max(total,retained+required)

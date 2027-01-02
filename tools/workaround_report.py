@@ -52,7 +52,7 @@ def artifacts(tree):
     return {p: p.stat().st_mtime_ns for p in (tree/"bin").rglob("*.apk")}
 
 
-def summary(tree, group, prior=None):
+def summary(tree, group, prior=None, phase="imagebuilder"):
     dest = os.getenv("GITHUB_STEP_SUMMARY")
     log = tree.parent/"workarounds.json"
     if not dest or not log.exists():
@@ -74,4 +74,4 @@ def summary(tree, group, prior=None):
             changed = [p.name for p,mtime in artifacts(tree).items() if prior.get(p)!=mtime]
             found = [pkg for pkg in selected if any(
                 f.startswith(pkg+"-") and f[len(pkg)+1:][:1].isdigit() for f in changed)]
-            print(f"\n本次 make world 新增或更新的关联 APK　{names(found)}。未更新的包可能已复用。\n",file=out)
+            print(f"\n本阶段 {phase} 新增或更新的关联 APK　{names(found)}。未更新的包可能已复用。\n",file=out)

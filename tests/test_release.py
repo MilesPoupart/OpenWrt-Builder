@@ -112,9 +112,10 @@ class Release(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,GITHUB_RUN_ID="52"), \
                 patch.object(build,"capacity"),patch.object(build,"check_config"), \
                 patch.object(build,"prepare") as prep,patch.object(build,"outputs",return_value=[]), \
-                patch.object(build,"run",side_effect=[None,RuntimeError("world"),None,None,None]):
+                patch.object(build,"run",side_effect=[None,None,None,None,RuntimeError("world"),None,None]):
             def prepare(group,tree):
                 tree.mkdir()
+                (tree/".config").write_text("CONFIG_TEST=y\n")
                 (tree.parent/"inputs.jsonl").write_text("")
                 if os.name=="nt":
                     # This test exercises make resume. Windows lacks symlink privileges.

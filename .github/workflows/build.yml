@@ -51,6 +51,11 @@ on:
         type: string
         default: ""
 
+# Serialize runs using shared pool paths, including between phase jobs.
+concurrency:
+  group: ${{ (inputs.stage == '只预览计划' || inputs.stage == '只测试下载中转') && github.run_id || 'builder-pools' }}
+  queue: max
+
 permissions:
   contents: read
 
@@ -223,44 +228,19 @@ jobs:
 
   build:
     needs: [plan, receive]
-    env: *build_env
     if: >-
       always() && !cancelled() && needs.plan.result == 'success' && github.ref == 'refs/heads/main' &&
       needs.plan.outputs.STAGE != 'plan' && needs.plan.outputs.STAGE != 'relay-test' &&
       (needs.receive.result == 'success' || needs.plan.outputs.FETCH_MODE == 'local' ||
        needs.plan.outputs.STAGE == 'verify' || needs.plan.outputs.STAGE == 'image')
-    runs-on: [self-hosted, Linux, X64, '12900F']
-    timeout-minutes: 1440
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Build selected group
-        id: build
-        shell: bash
-        env:
-          STARTUP: ${{ needs.plan.outputs.STARTUP }}
-          GROUP: ${{ matrix.group }}
-        run: |
-          flags=()
-          if [[ $SPLIT == true ]]; then flags+=(--split); fi
-          export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-          python3 tools/build.py "$STAGE" --group "$GROUP" --scope "$SCOPE" --custom "$PAIRS" --preset "$PRESET" --docker "$DOCKER_MODE" --mode "$MODE" "${flags[@]}"
-      - uses: actions/upload-artifact@v7
-        if: >-
-          steps.build.outputs.images != '' && !cancelled() &&
-          (needs.plan.outputs.STAGE == 'verify' || (success() && needs.plan.outputs.STAGE != 'pool'))
-        with:
-          name: ${{ needs.plan.outputs.STAGE == 'verify' && 'verify' || 'firmware' }}-${{ matrix.group }}-${{ github.run_id }}
-          overwrite: true
-          path: ${{ steps.build.outputs.images }}
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
+    uses: ./.github/workflows/group.yml
+    with:
+      group: ${{ matrix.group }}
+      settings: ${{ toJSON(needs.plan.outputs) }}
 
   publish:
     needs: [plan, build]
