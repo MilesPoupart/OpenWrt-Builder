@@ -12,7 +12,7 @@ import re
 import urllib.error
 import urllib.request
 from urllib.parse import quote
-from plan import DATA, ROOT
+from plan import DATA, ROOT, core_source
 
 APK = runpy.run_path(str(ROOT/"patches/workarounds/luci-apk-version.py"))
 LEDE_APK = runpy.run_path(str(ROOT/"patches/workarounds/lede_apk.py"))
@@ -100,6 +100,17 @@ def apk_version(name):
     return (CANDIDATE, "请验证上游 APK") if valid else (REVIEW, "版本声明已变化")
 
 
+def imagebuilder(core):
+    rule = runpy.run_path(str(ROOT/"patches/workarounds/imagebuilder/prepare.py"))
+    makefile = read(core, "target/imagebuilder/files/Makefile")
+    rootfs = read(core, "include/rootfs.mk")
+    if rule["affected"](makefile, rootfs):
+        return ACTIVE, "IB=1 会在根文件系统脚本中留下空命令"
+    if "prepare_rootfs" not in rootfs or "prepare_rootfs" not in makefile:
+        return REVIEW, "上游制镜像流程已变化"
+    return CANDIDATE, "旧条件已消失，需验证两种文件系统"
+
+
 def arm_apk(core):
     # Do not run remote shell code in a probe. Changed syntax warrants review.
     converter = read(core, "scripts/apk-version.sh", True)
@@ -115,8 +126,8 @@ def arm_apk(core):
 def checks():
     for name in APK["RECIPES"]:
         yield "两套源码",name,lambda n=name:apk_version(n)
-    lede=DATA["distros"]["lede"]
-    immortal=DATA["distros"]["immortal"]
+    lede=dict(DATA["distros"]["lede"], core=core_source("lede"))
+    immortal=dict(DATA["distros"]["immortal"], core=core_source("immortal"))
     yield "两套源码","TUIC",tuic
     yield "两套源码","OpenVPN 配置",lambda:check(read("Lienol/openwrt-package@main",
         "luci-app-openvpn-server/Makefile"),"/etc/config/luci-app-openvpn\n","/etc/config/luci-app-openvpn-server\n")
@@ -125,7 +136,10 @@ def checks():
     for label,spec in (("LEDE",lede),("ImmortalWrt",immortal)):
         yield label,"fw4",lambda spec=spec:fw4(spec["core"])
     core=lede["core"]
+    yield "LEDE","ImageBuilder",lambda:imagebuilder(core)
     yield "LEDE","ARM64 APK 版本",lambda:arm_apk(core)
+    yield "LEDE","ext4 位图",lambda:check(read(core,"tools/make-ext4fs/Makefile"),
+        "PKG_SOURCE_VERSION:=5c201be7d72aff735da27e17c29852e0cefe3e52", "PKG_SOURCE_VERSION:=")
     yield "LEDE","ext4 根分区",lambda:ext4(core)
     yield "LEDE","mt76",lambda:mt76(core)
     yield "LEDE","libssh",lambda:libssh(lede["packages"])

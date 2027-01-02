@@ -4,18 +4,32 @@
 
 ## 给 R5C 编译带 Docker 的 Lite 固件
 
-打开 [Run workflow](https://github.com/MilesPoupart/OpenWrt-Builder/actions/workflows/build.yml)，选择 `main`。先确认编译机在线，再按顺序选前四项。
+打开 [Run workflow](https://github.com/MilesPoupart/OpenWrt-Builder/actions/workflows/build.yml)，选择 `main`。先确认编译机在线，再按下表选择。
 
 | 表单项 | 本次选择 |
 | --- | --- |
 | 要做什么 | 编译并生成固件 |
 | 设备和源码 | R5C · ImmortalWrt |
+| ImmortalWrt 主源码 | MilesPoupart/immortalwrt |
 | 插件版本 | Lite 精简版 |
 | 固件是否预装 Docker | 带 Docker |
 
 **只想自己试用就取消勾选发布。** 保留勾选会在全部编译组成功后更新当天的公开 Release。两种方式都可在 Actions 的 Artifacts 下载固件，保留 7 天。公开仓库的 Artifacts 也可供其他用户下载。
 
 其余设置保留默认值，点击 **Run workflow**。首次运行会自动新建编译目录。打开当次运行的 **Summary → 本次运行选项**，核对计划中只有 R5C、ImmortalWrt、Lite、带 Docker 这一行。成功后会得到 ext4 和 SquashFS 各一个镜像。
+
+## 在上游和个人仓库之间切换
+
+先选设备和源码，再选对应的主源码仓库。只编译 R2S · LEDE 时，ImmortalWrt 的选项可以忽略。一次编译两套源码时，两项分别生效。
+
+| 下拉框 | 直接上游 | 个人仓库 | 分支 |
+| --- | --- | --- | --- |
+| LEDE 主源码 | **coolsnowwolf/lede** | MilesPoupart/lede | 仓库默认分支 |
+| ImmortalWrt 主源码 | immortalwrt/immortalwrt | **MilesPoupart/immortalwrt** | openwrt-25.12 |
+
+粗体为默认选项。切换主源码会使用独立包池，LuCI、插件源和长期自定义保持原设置。首次切换请选「编译并生成固件」。只重新打包时，选择上次编译用的仓库。Summary 列出所选主源码的链接。
+
+当天同一设备、源码系列、插件版本和 Docker 组合保留最后一对镜像，切换主源码也会更新这对镜像。Release 表格标注实际仓库。使用非默认仓库时，文件名另带 `-src-仓库所有者`。
 
 ## 其他常用选法
 

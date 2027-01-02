@@ -37,6 +37,17 @@ class Release(unittest.TestCase):
         files[0]["name"]=files[0]["name"].replace("6.18.65","6.18.66")
         self.assertEqual(release.inventory(pair(key,1)+files)[key],1)
 
+    def test_daily_release_keeps_sources_separate(self):
+        a = pair("lede-r2s-lite", 1)
+        b = pair("immortal-r5c-full-docker", 2)
+        for owner, assets in [("MilesPoupart", a), ("immortalwrt", b)]:
+            for item in assets:
+                item["name"] = item["name"].replace(".img.gz", f"-linux6.18.71-src-{owner}.img.gz")
+        text = release.notes("", a+b, release.inventory(a+b), "user/repo", "day")
+        self.assertIn("github.com/MilesPoupart/lede", text)
+        self.assertIn("github.com/immortalwrt/immortalwrt/tree/openwrt-25.12", text)
+        self.assertEqual(release.inventory(a[:1]+pair("lede-r2s-lite",1)[1:]), {})
+
     def test_all_variants_and_manual_notes(self):
         images = [i for g in build.plan("all","variants",docker="both") for i in g["images"]]
         assets = [a for item in images for a in pair(item["name"],123)]

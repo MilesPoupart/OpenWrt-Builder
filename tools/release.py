@@ -7,13 +7,13 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
-from plan import DATA
+from plan import CORE_CHOICES, core_source
 
 START = "<!-- builder:begin -->"
 END = "<!-- builder:end -->"
 PAIR = ("ext4", "squashfs")
 NAME = r"(lede|immortal)-(r2s|r5c|x86)-(lite|full)(-docker)?"
-ASSET = re.compile(rf"({NAME})-r([0-9]+)-(ext4|squashfs)-(sysupgrade|combined-efi)(?:-linux(\d+\.\d+\.\d+))?\.img\.gz")
+ASSET = re.compile(rf"({NAME})-r([0-9]+)-(ext4|squashfs)-(sysupgrade|combined-efi)(?:-linux(\d+\.\d+\.\d+))?(?:-src-(MilesPoupart|immortalwrt))?\.img\.gz")
 BASE = "repos/{owner}/{repo}/releases"
 
 
@@ -45,6 +45,8 @@ def verified(root, matrix, run):
     for group in matrix["include"]:
         directory = root/f"firmware-{group['group']}-{run}"
         complete = json.loads((directory/"complete.json").read_text())
+        if group.get("core") != complete["group"].get("core"):
+            raise ValueError("Wrong artifact source")
         if complete["group"]["id"]!=group["group"]:
             raise ValueError("Wrong artifact group")
         for name in group["images"]:
@@ -58,12 +60,16 @@ def verified(root, matrix, run):
             if checksum(manifest)!=sums[manifest.name]:
                 raise ValueError("Damaged installed.manifest")
             kernel = kernel_version(manifest.read_text())
+            distro = match[1]
+            default = CORE_CHOICES[distro][0]
+            source = core_source(distro, group.get("core", default))
+            suffix = "" if source == default else "-src-" + source.split("/")[0]
             result[name] = {}
             for fs in PAIR:
                 file = folder/f"{name}-{fs}-{kind}.img.gz"
                 if not file.stat().st_size or checksum(file)!=sums[file.name]:
                     raise ValueError(f"Damaged artifact: {file}")
-                result[name][f"{name}-r{run}-{fs}-{kind}-linux{kernel}.img.gz"] = (file,"sha256:"+sums[file.name])
+                result[name][f"{name}-r{run}-{fs}-{kind}-linux{kernel}{suffix}.img.gz"] = (file,"sha256:"+sums[file.name])
     if not result:
         raise ValueError("No firmware")
     return result
@@ -80,7 +86,7 @@ def inventory(assets):
     winners = {}
     for name,runs in versions.items():
         for run,pair in runs.items():
-            if len(pair)==2 and len({ASSET.fullmatch(a["name"])[9] for a in pair.values()})==1:
+            if len(pair)==2 and len({ASSET.fullmatch(a["name"]).groups()[8:] for a in pair.values()})==1:
                 winners[name]=max(run,winners.get(name,0))
     return winners
 
@@ -106,7 +112,11 @@ def notes(old, assets, winners, repo, tag):
             hashes.append(a["digest"][7:]+"  "+filename)
         label = {"r2s":"R2S","r5c":"R5C","x86":"畅网 P2"}[device]
         src = "LEDE" if distro=="lede" else "ImmortalWrt"
-        project,_,branch = DATA["distros"][distro]["core"].partition("@")
+        owner = ASSET.fullmatch(filename)[10]
+        source = CORE_CHOICES[distro][bool(owner)]
+        if owner and not source.startswith(owner+"/"):
+            raise ValueError("Wrong release source for " + name)
+        project,_,branch = source.partition("@")
         link = "https://github.com/"+project+("/tree/"+branch if branch else "")
         rows.append("| "+" | ".join([label,f"[{src} · {project}]({link})",kernel,tier,"带" if docker else "无",*links,
                     f"[记录](https://github.com/{repo}/actions/runs/{run})"])+" |")

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -18,6 +19,7 @@ import workaround_report
 import resume
 import stages
 import assets
+import image_verify
 import verify_config
 
 import disk_budget as budget
@@ -42,14 +44,17 @@ def digest(file):
     return h.hexdigest()
 
 
+IB_FIXES = ROOT/"patches/workarounds/imagebuilder"
+
+
 def fingerprint(g):
     h = hashlib.sha256(render(g).encode())
     # render() covers the selected seeds and package set. Other boards'
     # settings and image-only downloads do not invalidate this pool.
     distro = g["distro"]
-    h.update(json.dumps(DATA["distros"][distro],sort_keys=True).encode())
+    h.update(json.dumps(dict(DATA["distros"][distro], core=g["core"]),sort_keys=True).encode())
     other = "immortal" if distro=="lede" else "lede"
-    skip = {ROOT/"tools/disk_budget.py", ROOT/"tools/assets.py", sources.ROLLBACK, ROOT/"tools/release.py", ROOT/"tools/relay.py", ROOT/"tools/upstream.py",
+    skip = {ROOT/"tools/image_verify.py", ROOT/"tools/disk_budget.py", ROOT/"tools/assets.py", sources.ROLLBACK, ROOT/"tools/release.py", ROOT/"tools/relay.py", ROOT/"tools/upstream.py",
             ROOT/f"patches/workarounds/{other}.sh"}
     if distro=="lede":
         skip.add(ROOT/"patches/workarounds/immortal-kconfig.patch")
@@ -67,7 +72,7 @@ def fingerprint(g):
     h.update(digest(ROOT/"data"/("x86.jpg" if g["board"]=="x86" else "bg1.jpg")).encode())
     for folder in folders:
         for f in sorted((ROOT/folder).rglob("*")):
-            if f not in skip and f.is_file() and "__pycache__" not in f.parts:
+            if IB_FIXES not in f.parents and f not in skip and f.is_file() and "__pycache__" not in f.parts:
                 h.update(f.relative_to(ROOT).as_posix().encode()+digest(f).encode())
     h.update(json.dumps(sorted(g["devices"])).encode())
     return h.hexdigest()
@@ -76,7 +81,7 @@ def fingerprint(g):
 def assemble(g, tree):
     distro, board = g["distro"],g["board"]
     spec = DATA["distros"][distro]
-    sources.export(spec["core"],tree,core=True)
+    sources.export(g["core"],tree,core=True)
     stages.install_goals(tree)
     target = tree/"target/linux"/board
     feeds = {k:spec[k] for k in ("packages","luci")}
@@ -386,6 +391,7 @@ def image(g, item, tree, files, out):
         tmp=Path(tmp)
         run(tmp,"tar","-xf",files[0])
         ib, = tmp.glob("*imagebuilder*")
+        runpy.run_path(str(IB_FIXES/"prepare.py"))["apply"](ib, g["distro"], tree)
         info=run(ib,"make","info",capture=True)
         defaults=ib_defaults(ib,info,d["profile"])
         args+=["-"+p for p in ib_exclusions(item,names,defaults)]
@@ -412,7 +418,7 @@ def image(g, item, tree, files, out):
         for fs in ("ext4","squashfs"):
             kind="combined-efi" if device=="x86" else "sysupgrade"
             img, = images.glob(f"*-{fs}-{kind}.img.gz")
-            run(images,"gzip","-t",img)
+            image_verify.verify(img, tree/"staging_dir/host/bin/fwtool", d["profile"], d["target"])
             shutil.copy2(img,out/(item["name"]+"-"+fs+"-"+kind+".img.gz"))
         shutil.copy2(files[1],out/"config.buildinfo")
         shutil.copy2(tree.parent/(tree.name+"-defconfig.log"),out/"defconfig.log")
@@ -550,6 +556,10 @@ def execute(g,a,work):
         os.environ["OWRT_TREE"]=str(tree)
         prepare(g,tree)
         for old_ref,old,previous in candidates:
+            # The first input is the core checkout. Never adopt an interrupted
+            # build from the other fork just because its files currently match.
+            if previous.get("inputs") and previous["inputs"][0][0] != g["core"]:
+                continue
             if not stages.compatible(old,tree):
                 continue
             budget.note(f"跨运行复用 {previous['run']} 的中断目录，更新源码后由 Make 复核依赖。")

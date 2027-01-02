@@ -1,6 +1,7 @@
 """Pure planning and Kconfig generation. No network or writes."""
 from pathlib import Path
 import json
+import os
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,7 +13,22 @@ PRESETS = ("published", "variants", *DATA["versions"])
 DOCKER_MODES = ("auto", "enabled", "disabled", "both")
 
 
-def plan(scope="primary", preset="published", custom="", split=False, docker="auto"):
+CORE_CHOICES = {
+    "lede": (DATA["distros"]["lede"]["core"], "MilesPoupart/lede"),
+    "immortal": (DATA["distros"]["immortal"]["core"], "immortalwrt/immortalwrt@openwrt-25.12"),
+}
+
+
+def core_source(distro, selected=None):
+    options = CORE_CHOICES[distro]
+    if selected is None:
+        selected = os.getenv("OWRT_" + distro.upper() + "_SOURCE", options[0])
+    if selected not in options:
+        raise ValueError("Unknown firmware source: " + selected)
+    return selected
+
+
+def plan(scope="primary", preset="published", custom="", split=False, docker="auto", cores=None):
     combos = [f"{s}/{d}" for s in DATA["distros"] for d in DATA["devices"]]
     if docker not in DOCKER_MODES or scope not in SCOPES or preset not in PRESETS:
         raise ValueError("Invalid scope or preset")
@@ -29,6 +45,7 @@ def plan(scope="primary", preset="published", custom="", split=False, docker="au
         board, sub = cfg["target"].split("/")
         key = f"{distro}-{board}" + ("-" + device if split else "")
         group = groups.setdefault(key, dict(id=key, distro=distro, board=board, sub=sub,
+                                             core=core_source(distro, (cores or {}).get(distro)),
                                              devices={}, images=[]))
         group["devices"][device] = cfg
         versions = DATA["versions"] if preset == "variants" else [preset]

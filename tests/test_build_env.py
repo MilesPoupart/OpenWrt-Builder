@@ -55,5 +55,6 @@ class BuildEnv(unittest.TestCase):
         workflow = (base/"workflows/group.yml").read_text(encoding="utf8")
         exported = set(re.findall(r"(?m)^ +(OWRT_\w+):", workflow))
         used = set(re.findall(r"\$(OWRT_\w+)", (base/"phase.sh").read_text()))
-        self.assertEqual(exported, used | {"OWRT_STARTUP", "OWRT_FETCH_MODE"})
+        self.assertEqual(exported, used | {"OWRT_STARTUP", "OWRT_FETCH_MODE",
+                                           "OWRT_LEDE_SOURCE", "OWRT_IMMORTAL_SOURCE"})
         self.assertIn("OWRT_GROUP: ${{ inputs.group }}", workflow)

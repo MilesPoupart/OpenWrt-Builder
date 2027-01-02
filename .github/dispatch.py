@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from build import fingerprint
-from plan import plan
+from plan import CORE_CHOICES, plan
 
 CHOICES = {
     "stage": {
@@ -31,6 +31,8 @@ CHOICES = {
         "三台都编译两套源码": "all",
         "自定义组合": "custom",
     },
+    **{d + "_source": {key.split("@")[0]: key for key in options}
+       for d, options in CORE_CHOICES.items()},
     "preset": {
         "按设备默认": "published",
         "Lite 精简版": "lite",
@@ -76,7 +78,8 @@ def resolve(form):
     if values["stage"] == "image" and values["mode"] == "clean":
         raise ValueError("重新打包需要已有软件包，请选「增量编译」。要从头编译，请选「编译并生成固件」。")
     try:
-        groups = plan(scope, values["preset"], pairs, form["split"], values["docker"])
+        cores = {d: values[d + "_source"] for d in CORE_CHOICES}
+        groups = plan(scope, values["preset"], pairs, form["split"], values["docker"], cores)
     except ValueError:
         raise ValueError("自定义组合请填写不重复的源码/设备，例如 lede/r2s,immortal/x86。") from None
     startup = values["startup"]
@@ -93,6 +96,7 @@ def resolve(form):
                FETCH_MODE="local" if route == "local" else "hosted",
                SCOPE=scope, PAIRS=",".join(p.strip() for p in pairs.split(",")),
                PRESET=values["preset"], DOCKER_MODE=values["docker"], SPLIT=str(form["split"]).lower())
+    env.update({d.upper()+"_SOURCE": key for d, key in cores.items()})
     return env, groups
 
 
@@ -122,6 +126,12 @@ def summary(form, env, groups):
     row("设备和源码", form["scope"], not smoke)
     if form["scope"] == "自定义组合":
         row("自定义组合", env["PAIRS"], not smoke)
+    for distro, label in (("lede", "LEDE 主源码"), ("immortal", "ImmortalWrt 主源码")):
+        if not smoke and any(g["distro"] == distro for g in groups):
+            key = env[distro.upper()+"_SOURCE"]
+            repo, _, branch = key.partition("@")
+            link = "https://github.com/" + repo + ("/tree/" + branch if branch else "")
+            row(label, f"[{repo}]({link}) · {branch or '默认分支'}")
     row("插件版本", form["preset"], not smoke)
     row("预装 Docker", form["docker"], not smoke)
     row("首次启动", form["startup"], imaging or stage == "plan")
@@ -161,7 +171,7 @@ def main():
         report = summary(form, env, groups)
         print(report)
         print(report, file=out)
-    matrix = {"include": [{"group": g["id"], "label": group_label(g), "images": [i["name"] for i in g["images"]],
+    matrix = {"include": [{"group": g["id"], "label": group_label(g), "core": g["core"], "images": [i["name"] for i in g["images"]],
                            "key": fingerprint(g)} for g in groups]}
     Path("plan.json").write_text(json.dumps(matrix, indent=2) + "\n", encoding="utf8")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as out:

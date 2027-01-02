@@ -15,6 +15,8 @@ permissions:
 env:
   PYTHONDONTWRITEBYTECODE: '1'
   OWRT_GROUP: ${{ inputs.group }}
+  OWRT_LEDE_SOURCE: ${{ fromJSON(inputs.settings).LEDE_SOURCE }}
+  OWRT_IMMORTAL_SOURCE: ${{ fromJSON(inputs.settings).IMMORTAL_SOURCE }}
   OWRT_STARTUP: ${{ fromJSON(inputs.settings).STARTUP }}
   OWRT_STAGE: ${{ fromJSON(inputs.settings).STAGE }}
   OWRT_MODE: ${{ fromJSON(inputs.settings).MODE }}

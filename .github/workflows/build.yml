@@ -17,6 +17,16 @@ on:
         type: choice
         options: ["三台常用组合","R2S · LEDE","R5C · ImmortalWrt","畅网 P2 · ImmortalWrt","R2S · ImmortalWrt","R5C · LEDE","畅网 P2 · LEDE","三台都用 LEDE","三台都用 ImmortalWrt","R2S 对比两套源码","三台都编译两套源码","自定义组合"]
         default: "三台常用组合"
+      lede_source:
+        description: "LEDE 主源码（只影响 LEDE 设备，使用所选仓库默认分支）"
+        type: choice
+        options: ["coolsnowwolf/lede","MilesPoupart/lede"]
+        default: "coolsnowwolf/lede"
+      immortal_source:
+        description: "ImmortalWrt 主源码（只影响 ImmortalWrt 设备，使用 openwrt-25.12）"
+        type: choice
+        options: ["MilesPoupart/immortalwrt","immortalwrt/immortalwrt"]
+        default: "MilesPoupart/immortalwrt"
       preset:
         description: "插件版本（Full 包含 Lite 的功能）"
         type: choice
@@ -72,6 +82,8 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      LEDE_SOURCE: ${{ steps.plan.outputs.LEDE_SOURCE }}
+      IMMORTAL_SOURCE: ${{ steps.plan.outputs.IMMORTAL_SOURCE }}
       STARTUP: ${{ steps.plan.outputs.STARTUP }}
       STAGE: ${{ steps.plan.outputs.STAGE }}
       MODE: ${{ steps.plan.outputs.MODE }}
@@ -115,6 +127,8 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
+          OWRT_LEDE_SOURCE: ${{ steps.plan.outputs.LEDE_SOURCE }}
+          OWRT_IMMORTAL_SOURCE: ${{ steps.plan.outputs.IMMORTAL_SOURCE }}
         run: python3 tools/upstream.py
   inventory:
     name: 检查本机缓存
@@ -123,6 +137,8 @@ jobs:
       actions: read
       contents: read
     env: &build_env
+      OWRT_LEDE_SOURCE: ${{ needs.plan.outputs.LEDE_SOURCE }}
+      OWRT_IMMORTAL_SOURCE: ${{ needs.plan.outputs.IMMORTAL_SOURCE }}
       OWRT_STAGE: ${{ needs.plan.outputs.STAGE }}
       OWRT_MODE: ${{ needs.plan.outputs.MODE }}
       OWRT_SCOPE: ${{ needs.plan.outputs.SCOPE }}
