@@ -1,6 +1,7 @@
 from pathlib import Path
 import os
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -33,6 +34,28 @@ class ApkPool(unittest.TestCase):
                     self.assertEqual(upstream.apk_version(name)[0], upstream.ACTIVE)
                 with patch.object(upstream, "read", return_value=after):
                     self.assertEqual(upstream.apk_version(name)[0], upstream.CANDIDATE)
+
+    @unittest.skipUnless(sys.platform=="linux", "GNU Make")
+    def test_nginx_apk_bounds_and_conflicts(self):
+        fix = runpy.run_path(str(build.ROOT/"patches/workarounds/nginx-apk.py"))["repair"]
+        util = "nginx-ssl-util"
+        for suffix in ("$(if $(CONFIG_NGINX_PCRE),,-nopcre)", ""):
+            recipe = "  EXTRA_DEPENDS:=" + util + suffix + " (>=1.5-1) (<2)\n"
+            conflict = "  CONFLICTS:=nginx-ssl-util-nopcre,\n"
+            repaired = fix("nginx", recipe)
+            self.assertEqual(fix("nginx", repaired), repaired)
+            newer = recipe.replace("(>=1.5-1) (<2)", "(>=1.5-r1)")
+            self.assertEqual(fix("nginx", newer), newer)
+            source = ("comma:=,\ndefine Package/test\n" + repaired + fix("nginx-util", conflict)
+                      + "endef\n$(eval $(Package/test))\n$(info $(EXTRA_DEPENDS)|$(CONFLICTS))\nall: ;\n")
+            for pcre in ("", "y"):
+                name = util + ("-nopcre" if suffix and not pcre else "")
+                for apk in ("", "y"):
+                    result = subprocess.check_output(
+                        ["make", "-s", "-f", "-", "CONFIG_USE_APK="+apk, "CONFIG_NGINX_PCRE="+pcre],
+                        input=source, text=True).strip()
+                    bounds = name + " (>=1.5-1)" + (", "+name if apk else "") + " (<2)"
+                    self.assertEqual(result, bounds+"|"+util+"-nopcre"+("" if apk else ","))
 
     def test_arm_apk_probe(self):
         recipe = "ARCH_HEXCODE=aa64\nPKG_SOURCE_VERSION:=$(ARCH_HEXCODE)\n"

@@ -17,6 +17,8 @@ COMMON = {
     "luci-app-ipsec-server": COMMUNITY+"luci-app-ipsec-server/Makefile",
 }
 LEDE = {
+    "nginx-ssl": PACKAGES+"net/nginx/Makefile",
+    "nginx-ssl-util": PACKAGES+"net/nginx-util/Makefile",
     **{name: COMMUNITY+name+"/Makefile" for name in ("ddnsto","linkease","linkease-common-bin")},
     "base-files": "package/base-files/files/lib/preinit/80_mount_root",
     "kmod-mt76-usb": "package/kernel/mt76/Makefile",

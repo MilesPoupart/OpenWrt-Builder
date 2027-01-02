@@ -54,7 +54,8 @@ def fingerprint(g):
     if distro=="lede":
         skip.add(ROOT/"patches/workarounds/immortal-kconfig.patch")
     if distro!="lede":
-        skip.update((ROOT/"patches/workarounds/ext4.py",ROOT/"patches/workarounds/fix-python-package-compat.py"))
+        skip.update(ROOT/"patches/workarounds"/name for name in (
+            "nginx-apk.py", "ext4.py", "fix-python-package-compat.py"))
     if (distro, g["board"]) != ("lede", "rockchip"):
         skip.add(ROOT/"patches/workarounds/lede_apk.py")
     folders = ["tools","scripts","patches","data/openclash","data/"+distro]
@@ -110,6 +111,7 @@ def assemble(g, tree):
     run(tree,sys.executable,ROOT/"patches/workarounds/luci-apk-version.py",tree)
     run(tree,sys.executable,ROOT/"patches/workarounds/tuic-client.py",tree)
     if distro=="lede":
+        run(tree,sys.executable,ROOT/"patches/workarounds/nginx-apk.py",tree)
         if board == "rockchip":
             run(tree,sys.executable,ROOT/"patches/workarounds/lede_apk.py",tree)
         run(tree,sys.executable,ROOT/"patches/workarounds/fix-python-package-compat.py")

@@ -184,6 +184,8 @@
 
 [LEDE ARM64 APK 版本修复](../../patches/workarounds/lede_apk.py) 仅对仍拼出 `-aa64` 的旧规则生效。三个包保留上游版本号、发行号和下载文件名，只有 APK 架构码分隔符改为 `~`。上游转换逻辑或配方变化后，先复核实际打包版本。
 
+[LEDE nginx APK 临时修复](../../patches/workarounds/nginx-apk.py) 为 nginx-ssl 和 nginx-all-module 分别声明 nginx-ssl-util 的版本上下限，同时修正冲突包名末尾的逗号。保留 PCRE 选项和 IPK 原有写法。只匹配这两个本地配方中的旧声明。上游修改配方后，对应规则自动跳过。撤除前检查 APK 中的两个版本约束及互斥关系。
+
 本机任务会列出包池源码树中实际改动的项目和配置选中的目标包。完成 packages 或 imagebuilder 后，对应步骤日志还会列出本次新增或修改时间变化的关联 APK。宿主工具、Kconfig 修复和未重新生成的缓存包不一定出现在 APK 清单中。查看单个固件安装内容请以 `installed.manifest` 为准。
 
 ImmortalWrt 的虚拟包依赖处理采用 [OpenWrt #26444](https://github.com/openwrt/openwrt/pull/26444)。检查到相同修改时自动跳过，补丁上下文不匹配时停止并提示复核。Mihomo 和 IPsec 的循环依赖独立处理。
