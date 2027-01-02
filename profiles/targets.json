@@ -24,7 +24,7 @@
   "full_apps": [
     "adguardhome","aliyundrive-webdav","aria2","design-config","ipsec-server","kodexplorer",
     "minidlna","mosdns","nikki","passwall","passwall2","qbittorrent","ssr-plus","store","taskplan",
-    "tinyproxy","udpxy","usb-printer","wireguard","xlnetacc"
+    "tinyproxy","udpxy","usb-printer","xlnetacc"
   ],
   "x86_full_apps": [
     "airplay2","hd-idle","homeproxy","music-remote-center","nlbwmon","nps","openvpn-server",
@@ -37,11 +37,10 @@
     "transmission-daemon","transmission-remote","transmission-web-control","mosdns","minidlna",
     "ps3netsrv","tinyproxy","udpxy","ustreamer","shairport-sync-openssl","softethervpn5-bridge",
     "softethervpn5-client","softethervpn5-server","softethervpn5-libs","hd-idle","p910nd",
-    "sqm-scripts","wifischedule","openvpn-easy-rsa","openvpn-openssl","adbyby","npc","nikki",
-    "luci-theme-design"
+    "sqm-scripts","wifischedule","openvpn-easy-rsa","openvpn-openssl","adbyby","npc","nikki"
   ],
   "full_optional_backends": [
-    "chinadns-ng","dns2socks","dns2tcp","geoview","haproxy","hysteria","ipt2socks","microsocks",
+    "kmod-wireguard","chinadns-ng","dns2socks","dns2tcp","geoview","haproxy","hysteria","ipt2socks","microsocks",
     "naiveproxy","node","simple-obfs-client","sing-box","tcping","trojan","trojan-plus","tuic-client",
     "v2ray-geoip","v2ray-geosite","v2ray-plugin","xray-core","xray-plugin","shadowsocks-libev-config",
     "shadowsocks-libev-ss-local","shadowsocks-libev-ss-redir","shadowsocks-libev-ss-server",
@@ -50,6 +49,7 @@
   ],
   "base_packages": [
     "nlbwmon","luci-theme-argon","dropbear","openssh-sftp-client","openssh-sftp-server","fdisk",
+    "kmod-nft-offload","kmod-nft-fullcone","kmod-tcp-bbr",
     "coreutils-base64","coreutils-timeout","sfdisk","partx-utils","resize2fs","sqlite3-cli","ruby-json","ruby-zlib","ruby-tmpdir","ruby-digest",
     "etherwake","bandix","dufs","pptpd","homebox","ookla-speedtest","miniupnpd-nftables"
   ],
@@ -64,8 +64,8 @@
   "board_base_apps": {"rockchip":["cpufreq"]},
   "device_full_apps": {"r2s":["oled"]},
   "excluded_packages": [
-    "luci-app-filetransfer","mwan3","filebrowser","luci-app-filebrowser","luci-app-filemanager","luci-app-guest-wifi",
+    "luci-app-filetransfer","luci-app-wireguard","pandownload-fake-server","mwan3","filebrowser","luci-app-filebrowser","luci-app-filemanager","luci-app-guest-wifi",
     "luci-app-mwan3","luci-app-mwan3helper","luci-app-wol"
   ],
-  "full_required_packages": ["luci-theme-design","luci-i18n-wireguard-zh-cn"]
+  "full_required_packages": ["luci-theme-design","luci-proto-wireguard","kmod-wireguard","wireguard-tools"]
 }

@@ -60,8 +60,6 @@ customfeeds/packages/net/xray-plugin  -
 customfeeds/packages/utils/quickfile  -
 customfeeds/packages/utils/ramfree  -
 customfeeds/packages/utils/v2dat  -
-customfeeds/luci/applications/luci-app-ustreamer  immortalwrt/luci@master applications/luci-app-ustreamer
-customfeeds/luci/applications/luci-app-wireguard  coolsnowwolf/luci@master applications/luci-app-wireguard
 customfeeds/packages/lang/golang  sbwml/packages_lang_golang
 customfeeds/packages/net/smartdns  MilesPoupart/openwrt-smartdns
 customfeeds/packages/net/zerotier  sbwml/feeds_packages_net_zerotier

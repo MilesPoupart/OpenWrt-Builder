@@ -1,5 +1,6 @@
 {
   "libssh": ["openwrt/packages", "libs/libssh"],
+  "adguardhome": ["immortalwrt/packages", "net/adguardhome"],
   "screen": ["openwrt/packages@openwrt-25.12", "utils/screen"],
   "socat": ["openwrt/packages@openwrt-25.12", "net/socat"],
   "libfreetype": ["openwrt/packages@openwrt-25.12", "libs/freetype"]

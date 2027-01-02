@@ -54,4 +54,4 @@ class Upstream(unittest.TestCase):
                     self.assertEqual(checks[pkg]()[0],state)
                     self.assertEqual([c.args[0] for c in api.call_args_list],[
                         "coolsnowwolf/packages/contents/"+parent+"?ref=HEAD",
-                        "openwrt/packages/contents/"+parent+"?ref="+branch])
+                        repo.partition("@")[0]+"/contents/"+parent+"?ref="+branch])

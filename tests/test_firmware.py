@@ -22,10 +22,57 @@ class Firmware(unittest.TestCase):
         groups = plan("all", "variants", docker="both")
         self.assertEqual(sum(len(g["images"]) for g in groups),24)
         for group in groups:
-            for pkg in ("ruby-json","ruby-tmpdir","ruby-zlib","sqlite3-cli","sfdisk","partx-utils","resize2fs","fdisk","openssh-sftp-server"):
+            for pkg in ("kmod-nft-offload","kmod-nft-fullcone","kmod-tcp-bbr","ruby-json","ruby-tmpdir","ruby-zlib","sqlite3-cli","sfdisk","partx-utils","resize2fs","fdisk","openssh-sftp-server"):
                 self.assertIn("CONFIG_PACKAGE_"+pkg+"=y", render(group))
                 for item in group["images"]:
                     self.assertIn(pkg,item["required"])
+
+    def test_network_permissions(self):
+        policy = ROOT/"data/firmware/usr/share/rpcd/acl.d/luci-app-builder.json"
+        acl = json.loads(policy.read_text(encoding="utf8"))["luci-app-builder"]
+        self.assertIn("/usr/libexec/builder network",acl["read"]["file"])
+        for op in ("network-apply","network-undo"):
+            cmd = "/usr/libexec/builder "+op+" *"
+            self.assertIn(cmd,acl["write"]["file"])
+            self.assertNotIn(cmd,acl["read"]["file"])
+
+    @unittest.skipUnless(shutil.which("ruby") and os.name=="posix","Ruby and Unix")
+    def test_network_transactions(self):
+        subprocess.run(["ruby","-I",LIB,"-racceleration","-e",r"""
+def reject
+  yield
+rescue RuntimeError
+  return
+else
+  raise 'unexpected success'
+end
+a = Acceleration
+raise unless a.counts("[OFFLOAD]\n[HW_OFFLOAD]\n[ASSURED]\n") == [1,1]
+Dir.mktmpdir do |dir|
+  %i[TCP CONF UNDO AVAILABLE].each do |k|
+    a.send(:remove_const,k)
+    a.const_set(k,File.join(dir,k.to_s))
+  end
+  File.write(a::TCP,'cubic')
+  File.write(a::AVAILABLE,'cubic bbr')
+  fw = a::FIELDS.to_h { |k| [k,nil] }.merge('fullcone'=>'2')
+  a.define_singleton_method(:firewall) { fw.dup }
+  a.define_singleton_method(:write_firewall) { |changes| fw.merge!(changes) }
+  before = a.snapshot
+  change = lambda { |v| a.apply({'key'=>a.revision(a.snapshot),'values'=>v},false) }
+  reject { change.call('dns'=>'1') }
+  reject { change.call('tcp'=>'bbr;true') }
+  reject { change.call('flow_offloading_hw'=>'1') }
+  change.call('tcp'=>'bbr','flow_offloading'=>'1')
+  raise unless fw['fullcone']=='2' && a.snapshot['active']=='bbr'
+  reject { a.apply({'key'=>a.revision(before)},true) }
+  a.apply({'key'=>a.revision(a.snapshot)},true)
+  raise unless a.snapshot==before && !File.exist?(a::UNDO)
+  File.write(a::AVAILABLE,'cubic')
+  reject { change.call('tcp'=>'bbr','fullcone6'=>'1') }
+  raise unless a.snapshot==before
+end
+"""],check=True)
 
     def test_overlay(self):
         g = plan("custom","lite","immortal/r5c")[0]

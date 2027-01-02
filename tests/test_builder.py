@@ -55,6 +55,7 @@ class Builder(unittest.TestCase):
         for g in plan("all","variants",docker="both"):
             pool={p for i in g["images"] for p in i["required"]}
             pool.update(["luci-app-filetransfer","luci-i18n-filetransfer-zh-cn",
+                         "luci-app-wireguard","luci-i18n-wireguard-zh-cn","pandownload-fake-server",
                          "luci-app-unplanned","luci-i18n-unplanned-zh-cn",
                          "luci-app-dockerman","luci-i18n-dockerman-zh-cn",
                          "luci-i18n-base-zh-cn","luci-i18n-openclash-zh-cn",
@@ -64,11 +65,13 @@ class Builder(unittest.TestCase):
                 self.assertFalse({"luci-app-filetransfer","luci-i18n-filetransfer-zh-cn"} & chosen)
                 self.assertTrue({"luci-app-quickfile","openssh-sftp-server","openssh-sftp-client",
                                  "dropbear","fdisk"} <= chosen)
-                self.assertEqual("luci-i18n-wireguard-zh-cn" in chosen,i["version"]=="full")
+                self.assertFalse({"luci-app-wireguard","luci-i18n-wireguard-zh-cn","pandownload-fake-server"} & chosen)
+                for pkg in ("luci-proto-wireguard","wireguard-tools"):
+                    self.assertEqual(pkg in chosen,i["version"]=="full")
                 self.assertNotIn("luci-i18n-unplanned-zh-cn",chosen)
                 self.assertEqual("luci-i18n-dockerman-zh-cn" in chosen,i["docker"])
                 self.assertNotIn("luci-i18n-wol-zh-cn",chosen)
-                self.assertTrue({"nlbwmon","wireguard-tools","luci-i18n-base-zh-cn",
+                self.assertTrue({"nlbwmon","luci-i18n-base-zh-cn",
                                  "luci-i18n-openclash-zh-cn"} <= chosen)
                 apps={p for p in chosen if p.startswith("luci-app-")}
                 required=(base | ({"luci-app-cpufreq"} if g["board"]=="rockchip" else set()) | ({"luci-app-oui"} if g["distro"]=="lede" else set())) if i["version"]=="lite" else {
@@ -78,7 +81,7 @@ class Builder(unittest.TestCase):
     def test_optional_dependencies(self):
         from plan import requested_packages
         lite, full = plan("custom","variants","immortal/x86")[0]["images"]
-        extra = {"owntone","libffmpeg-full","libQt6Xml","node127","rblibtorrent"}
+        extra = {"kmod-wireguard","owntone","libffmpeg-full","libQt6Xml","node127","rblibtorrent"}
         tools = {"fdisk","libfdisk1","dropbear","openssh-sftp-server","etherwake"}
         self.assertEqual(set(requested_packages(lite, extra|tools)),tools)
         self.assertEqual(set(requested_packages(full, extra|tools)),extra|tools)

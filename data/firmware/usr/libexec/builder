@@ -3,6 +3,7 @@
 Encoding.default_external = Encoding::UTF_8
 require_relative '../share/builder/backup'
 require_relative '../share/builder/grow'
+require_relative '../share/builder/acceleration'
 require 'tmpdir'
 ENV['PATH'] = '/usr/sbin:/usr/bin:/sbin:/bin'
 File.umask(0o077)
@@ -53,6 +54,8 @@ def action(op, request)
     { shell: File.readlines('/etc/passwd').find { |l| l.start_with?('root:') }.strip.split(':').last, settings: settings, disk: storage, queued: File.exist?(Grow::REQUEST),
       last: File.file?(Grow::STATE) ? Grow.read(Grow::STATE) : '',
       groups: Selective.groups(Selective.paths('/'),'/') }
+  when 'network' then Acceleration.status
+  when 'network-apply','network-undo' then Acceleration.apply(request, op=='network-undo')
   when 'settings' then save(request.fetch('values'))
   when 'shell'
     shell = request['shell']

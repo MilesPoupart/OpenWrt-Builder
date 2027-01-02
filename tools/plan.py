@@ -62,7 +62,9 @@ def plan(scope="primary", preset="published", custom="", split=False, docker="au
                 required += DATA["full_apps"] + DATA[board+"_full_apps"]
                 required += DATA["source_full_apps"].get(f"{distro}-{board}", [])
             else:
-                omit += DATA["full_packages"]
+                # Full requires WireGuard, but Lite's unetd also needs its kernel module.
+                omit += DATA["full_packages"] + [p for p in DATA["full_required_packages"]
+                                                if p not in DATA["full_optional_backends"]]
             choices = {"auto": (pair in DATA["docker_default"],), "enabled": (True,),
                        "disabled": (False,), "both": (False, True)}
             for enabled in choices[docker]:
@@ -106,7 +108,7 @@ def lite_exclusions(g, cfg=()):
     seeded = {k[len("PACKAGE_"):] for k in cfg
               if re.fullmatch(r"PACKAGE_luci-app-[a-z0-9+._-]+", k)
               and k.rsplit("_", 1)[0] not in cfg}
-    return (seeded | set(DATA["full_packages"]) | set(DATA["full_optional_backends"])
+    return (seeded | set(DATA["full_required_packages"]) | set(DATA["full_packages"]) | set(DATA["full_optional_backends"])
             | {"luci-app-"+app for app in apps}) - allowed
 
 

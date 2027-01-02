@@ -31,6 +31,10 @@ LEDE 全新安装后，可在局域网内通过 HTTP 或 HTTPS 打开 LuCI。HTT
 
 **OpenClash** 默认沿用原 DNS 和分流，只为缺少 User-Agent 的 Provider 补充请求头。「增强」预设启用 SmartDNS、Google Play 国内 IP 直连、UDP 9993 直连和 GEOIP 国内规则解析。也可以逐项切换。保存后在 OpenClash 中重新应用配置。若保留了旧版覆写脚本，请先备份个人设置并确认新版入口仍在。
 
+**网络加速** 显示 fw4 规则、已加载模块、实际卸载连接数和当前 TCP 算法。打开页面后每 15 秒刷新。硬件卸载开关只代表请求，连接数为零时还无法确认硬件是否生效。SQM 或 EQoS 限速异常时，可先关闭卸载再对比。IPv6 全锥形 NAT 还需相应防火墙区域启用 IPv6 地址伪装。
+
+选择软件或硬件卸载、FullCone 和 TCP 算法后，点「应用更改」。TCP 算法只影响路由器本机的新连接。防火墙有待提交改动时，请先在 LuCI 中处理。可恢复上一次应用前的设置。若其他页面已更改相关选项，请重新核对。网络加速不会改写 DNS、SmartDNS 或 OpenClash 配置。
+
 **存储与扩容** 仅支持原始 ext4 第二分区。先备份到其他设备，确认盘尾没有需要找回的数据，再选择下次启动扩容。系统保留分区起点，检查 4K 对齐，将末尾向下对齐至 1 MiB 边界。执行中请勿断电。内核不能立即识别新容量时，按页面提示再重启一次。已有第三分区、独立根挂载、SquashFS 或不支持的布局会跳过。扩容后再次刷机可能重写分区表，请提前备份。
 
 **终端** 可以切换 root 的 Zsh 和 ash，下次 SSH 登录生效。
@@ -42,7 +46,7 @@ LEDE 全新安装后，可在局域网内通过 HTTP 或 HTTPS 打开 LuCI。HTT
 | 用途 | lite 和 full 都有 | full 额外提供 |
 | --- | --- | --- |
 | 网络代理与 DNS | OpenClash、SmartDNS | PassWall、PassWall 2、Nikki、ShadowsocksR Plus+、AdGuard Home、MosDNS |
-| 远程访问与组网 | DDNS、FRP 客户端和服务端、Lucky、EasyTier、ZeroTier | IPsec 服务端、WireGuard 管理页 |
+| 远程访问与组网 | DDNS、FRP 客户端和服务端、Lucky、EasyTier、ZeroTier | IPsec 服务端、WireGuard 接口配置和原生状态页 |
 | 文件共享与下载 | QuickFile 文件管理、Samba4、NFS、CIFS 挂载、OpenList、Dufs、FTP 服务 | qBittorrent、Aria2、阿里云盘 WebDAV、MiniDLNA |
 | 流量与设备管理 | Bandix、实时流量统计、网速测试、设备限速、DiskMan、WOLPlus | 计划任务、应用商店、USB 打印共享、Design 主题及设置页 |
 

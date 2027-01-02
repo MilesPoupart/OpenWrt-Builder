@@ -1,6 +1,6 @@
 {
   "luci-app-builder": {
-    "description": "固件设置、按需恢复及根分区扩容（仅系统管理员）",
+    "description": "固件设置、网络加速、按需恢复及根分区扩容（仅系统管理员）",
     "read": {
       "ubus": {
         "file": [
@@ -8,6 +8,7 @@
         ]
       },
       "file": {
+        "/usr/libexec/builder network": ["exec"],
         "/usr/libexec/builder status": [
           "exec"
         ]
@@ -39,6 +40,8 @@
         "/usr/libexec/builder cancel": [
           "exec"
         ],
+        "/usr/libexec/builder network-apply *": ["exec"],
+        "/usr/libexec/builder network-undo *": ["exec"],
         "/usr/libexec/builder shell *": ["exec"],
         "/usr/libexec/builder settings *": [
           "exec"

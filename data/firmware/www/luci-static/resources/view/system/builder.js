@@ -3,6 +3,7 @@
 'require fs';
 'require ui';
 'require rpc';
+'require poll';
 
 const dir = '/tmp/builder-private/';
 async function call(op, data) {
@@ -151,6 +152,97 @@ function settings(state) {
 		})
 	]);
 }
+function acceleration(state, pane) {
+	const live = E('div', {}, '读取网络状态…');
+	const fields = {}, holder = E('div'), controls = E('div');
+	let current, busy = false;
+	const labels = {
+		flow_offloading: '软件流量卸载',
+		flow_offloading_hw: '请求硬件卸载',
+		fullcone: 'IPv4 全锥形 NAT',
+		fullcone6: 'IPv6 全锥形 NAT'
+	};
+	function row(label, input) {
+		return E('div', { 'class':'cbi-value' }, [
+			E('label', { 'class':'cbi-value-title', 'for':input.id }, label),
+			E('div', { 'class':'cbi-value-field' }, [input])
+		]);
+	}
+	function show(s) {
+		const metric = (name, value) => E('div', { 'class':'tr' }, [
+			E('div', { 'class':'td left' }, name), E('div', { 'class':'td right' }, value)
+		]);
+		const count = n => n == null ? '无法读取连接表' : n ? n+' 条连接' : '本次未检测到';
+		const rule = k => s.rules == null ? '无法读取' : s.rules[k] ? '已有规则' : '未检测到规则';
+		const rows = [
+			metric('软件卸载', count(s.counts[0])), metric('硬件卸载', count(s.counts[1])),
+			metric('fw4 流量卸载',rule('flow')), metric('FullCone IPv4 / IPv6',rule('ipv4')+' / '+rule('ipv6')),
+			metric('当前 TCP 算法',s.active.toUpperCase()),
+			metric('已加载模块',s.modules.join(' · ') || '未检测到')
+		];
+		live.replaceChildren(E('div',{'class':'table'},rows),
+			E('p',{},'采样于 '+new Date().toLocaleTimeString()+'。打开硬件卸载开关后，仍需设备和驱动支持。'));
+		if (s.qos.length) live.appendChild(E('p',{'class':'alert-message warning'},
+			s.qos.join('、')+' 已启用。流量卸载可能影响限速和统计，建议先关闭卸载再对比。'));
+		if (current && current.key !== s.key)
+			live.appendChild(E('p',{'class':'alert-message warning'},'设置已在其他位置更改，请重新读取后再应用。'));
+	}
+	function edit(s) {
+		current = s;
+		const rows = [];
+		for (const [k,label] of Object.entries(labels)) {
+			const f = fields[k] = E('input',{id:'acc-'+k,type:'checkbox'});
+			f.defaultChecked = f.checked = ['1','on','yes','true','2'].includes(s.firewall[k]);
+			rows.push(row(label+(s.firewall[k]==='2'?'（现用 NAT1）':''),f));
+		}
+		const sw = fields.flow_offloading, hw = fields.flow_offloading_hw;
+		sw.onchange = () => { if (!sw.checked) hw.checked = false; };
+		hw.onchange = () => { if (hw.checked) sw.checked = true; };
+		const tcp = fields.tcp = E('select',{id:'acc-tcp'},[
+			E('option',{value:'default'},'跟随系统'),
+			...['cubic','bbr'].filter(v=>s.available.includes(v)||s.tcp===v)
+				.map(v=>E('option',{value:v},v.toUpperCase()))
+		]);
+		tcp.value = s.tcp;
+		rows.push(row('本机新建 TCP 连接',tcp));
+		if (!s.available.includes('bbr')) rows.push(E('p',{},'当前内核没有提供 BBR。'));
+		holder.replaceChildren(...rows);
+		controls.replaceChildren(button('应用更改',()=>save(false)),
+			button('重新读取',()=>refresh(true),'neutral'));
+		if (s.undo) controls.appendChild(button('恢复上次应用前的设置',()=>save(true),'neutral'));
+	}
+	async function refresh(reset) {
+		if (busy) return;
+		busy = true;
+		try {
+			const s = await call('network');
+			if (reset || !current) edit(s);
+			show(s);
+		} catch(e) { live.textContent = e.message; }
+		finally { busy = false; }
+	}
+	async function save(undo) {
+		if (busy) return;
+		const values = {};
+		for (const k of Object.keys(labels))
+			if (fields[k].checked !== fields[k].defaultChecked) values[k] = fields[k].checked ? '1' : '0';
+		if (fields.tcp.value !== current.tcp) values.tcp = fields.tcp.value;
+		if (!undo && !Object.keys(values).length) return {message:'没有需要应用的更改。'};
+		if (!window.confirm((undo?'恢复上次应用前的网络加速设置？':'应用所选更改？')+' 防火墙重载时，部分连接可能短暂中断。')) return;
+		busy = true;
+		try { return await call(undo?'network-undo':'network-apply',{key:current.key,values}); }
+		finally { busy = false; await refresh(true); }
+	}
+	const section = box('网络加速', [live,holder,
+		E('p',{},'IPv6 全锥形 NAT 需要防火墙区域启用 IPv6 地址伪装。TCP 选择只影响路由器本机的新连接。这里不会调整 DNS 或代理。'),
+		controls]);
+	pane.addEventListener('cbi-tab-active', () => refresh(false));
+	poll.add(() => {
+		if (!section.getClientRects().length || document.hidden) return;
+		return refresh(false);
+	},15);
+	return section;
+}
 function storage(state) {
 	const d = state.disk;
 	const nodes = [E('p',{},d.message)];
@@ -168,8 +260,12 @@ function storage(state) {
 return view.extend({
 	load() { return call('status'); },
 	render(state) {
-		const tabs = [['backup','备份与恢复',backup],['settings','OpenClash',settings],['storage','存储与扩容',storage],['terminal','终端',s=>box('SSH 登录终端', [E('p',{},'当前 root 登录终端为 '+s.shell+'。更改从下次 SSH 登录开始生效。'), ...['/bin/ash','/usr/bin/zsh'].map(shell=>button('切换到 '+shell,()=>window.confirm('更改 root 登录终端为 '+shell+'？') ? call('shell',{shell}):null,'neutral'))])]];
-		const panes = tabs.map(([id,title,render])=>E('div',{'data-tab':id,'data-tab-title':title},[render(state)]));
+		const tabs = [['backup','备份与恢复',backup],['settings','OpenClash',settings],['acceleration','网络加速',acceleration],['storage','存储与扩容',storage],['terminal','终端',s=>box('SSH 登录终端', [E('p',{},'当前 root 登录终端为 '+s.shell+'。更改从下次 SSH 登录开始生效。'), ...['/bin/ash','/usr/bin/zsh'].map(shell=>button('切换到 '+shell,()=>window.confirm('更改 root 登录终端为 '+shell+'？') ? call('shell',{shell}):null,'neutral'))])]];
+		const panes = tabs.map(([id,title,render])=>{
+			const pane = E('div',{'data-tab':id,'data-tab-title':title});
+			pane.appendChild(render(state,pane));
+			return pane;
+		});
 		const panel = E('div',{},panes);
 		const root = E('div',{},[E('h2',{},'固件设置'),panel]);
 		ui.tabs.initTabGroup(panel.childNodes);

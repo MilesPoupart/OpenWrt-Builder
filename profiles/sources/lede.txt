@@ -4,20 +4,14 @@ customfeeds/luci/applications/luci-app-dockerman  -
 customfeeds/luci/applications/luci-app-serverchan  -
 customfeeds/luci/applications/luci-app-unblockmusic  -
 customfeeds/luci/themes/luci-theme-argon-mod  -
-customfeeds/packages/net/pandownload-fake-server  -
 customfeeds/luci/applications/luci-app-adbyby-plus  coolsnowwolf/luci@master applications/luci-app-adbyby-plus
-customfeeds/luci/applications/luci-app-dufs  immortalwrt/luci applications/luci-app-dufs
-customfeeds/luci/applications/luci-app-eqos  immortalwrt/luci applications/luci-app-eqos
+# The LEDE UI requires Qualcomm NSS qdiscs even on Rockchip and x86.
+customfeeds/luci/applications/luci-app-eqos  immortalwrt/luci@openwrt-25.12 applications/luci-app-eqos
 customfeeds/luci/applications/luci-app-smartdns  pymumu/luci-app-smartdns
-customfeeds/luci/applications/luci-app-softethervpn  immortalwrt/luci applications/luci-app-softethervpn
-customfeeds/luci/protocols/luci-proto-modemmanager  immortalwrt/luci protocols/luci-proto-modemmanager
 customfeeds/packages/admin/gotop  immortalwrt/packages admin/gotop
-customfeeds/packages/net/adguardhome  immortalwrt/packages net/adguardhome
 customfeeds/packages/utils/watchcat  openwrt/packages utils/watchcat
-customfeeds/tmate  immortalwrt/openwrt-tmate
 package/community/lua-maxminddb  jerrykuku/lua-maxminddb
 package/community/luci-app-dockerman  sbwml/luci-app-dockerman@openwrt-24.10
 package/community/luci-app-unblockneteasemusic  UnblockNeteaseMusic/luci-app-unblockneteasemusic
 package/community/luci-app-vssr  MilesPoupart/luci-app-vssr
 package/community/luci-lib-docker  Lienol/openwrt-package@main other/luci-lib-docker
-package/lean/pandownload-fake-server  immortalwrt/packages@openwrt-24.10 net/pandownload-fake-server
