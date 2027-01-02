@@ -14,16 +14,16 @@ permissions:
 # Each job uses the same persistent Linux workspace, independent of Actions' checkout.
 env:
   PYTHONDONTWRITEBYTECODE: '1'
-  GROUP: ${{ inputs.group }}
-  STARTUP: ${{ fromJSON(inputs.settings).STARTUP }}
-  STAGE: ${{ fromJSON(inputs.settings).STAGE }}
-  MODE: ${{ fromJSON(inputs.settings).MODE }}
-  FETCH_MODE: ${{ fromJSON(inputs.settings).FETCH_MODE }}
-  SCOPE: ${{ fromJSON(inputs.settings).SCOPE }}
-  PAIRS: ${{ fromJSON(inputs.settings).PAIRS }}
-  PRESET: ${{ fromJSON(inputs.settings).PRESET }}
-  DOCKER_MODE: ${{ fromJSON(inputs.settings).DOCKER_MODE }}
-  SPLIT: ${{ fromJSON(inputs.settings).SPLIT }}
+  OWRT_GROUP: ${{ inputs.group }}
+  OWRT_STARTUP: ${{ fromJSON(inputs.settings).STARTUP }}
+  OWRT_STAGE: ${{ fromJSON(inputs.settings).STAGE }}
+  OWRT_MODE: ${{ fromJSON(inputs.settings).MODE }}
+  OWRT_FETCH_MODE: ${{ fromJSON(inputs.settings).FETCH_MODE }}
+  OWRT_SCOPE: ${{ fromJSON(inputs.settings).SCOPE }}
+  OWRT_PAIRS: ${{ fromJSON(inputs.settings).PAIRS }}
+  OWRT_PRESET: ${{ fromJSON(inputs.settings).PRESET }}
+  OWRT_DOCKER_MODE: ${{ fromJSON(inputs.settings).DOCKER_MODE }}
+  OWRT_SPLIT: ${{ fromJSON(inputs.settings).SPLIT }}
 
 jobs:
   prepare:
@@ -44,7 +44,7 @@ jobs:
         id: build
         shell: bash
         env:
-          PHASE: ${{ github.job }}
+          OWRT_PHASE: ${{ github.job }}
         run: bash .github/phase.sh
 
   toolchain:

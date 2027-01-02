@@ -3,7 +3,6 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-import os
 import re
 import sources
 import workaround_report
@@ -92,7 +91,7 @@ def customize(g, tree, luci_source):
         if "admin/"+menu+"/"+app not in text:
             raise ValueError(file)
         file.write_text(text)
-    shutil.copyfile(ROOT/"data"/os.environ["BACKGROUND"],
+    shutil.copyfile(ROOT/"data"/("x86.jpg" if g["board"]=="x86" else "bg1.jpg"),
                     community/"luci-theme-argon/htdocs/luci-static/argon/img/bg1.jpg")
     for folder in community.glob("**/po/zh-cn"):
         link = folder.with_name("zh_Hans")

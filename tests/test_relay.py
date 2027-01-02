@@ -76,7 +76,7 @@ bulk: dl/cached dl/missing
                     git("-c","user.name=test","-c","user.email=test@example.org","commit","-qm","update")
                 delta=root/str(i)
                 have=relay.inventory(local,[])
-                os.environ.update(MIRRORS=str(host/"mirrors"),RUN_CACHE=tempfile.mkdtemp(dir=root))
+                os.environ.update(OWRT_MIRRORS=str(host/"mirrors"),OWRT_RUN_CACHE=tempfile.mkdtemp(dir=root))
                 os.environ.pop("OWRT_RELAY",None)
                 with patch.object(sources,"remote",return_value=(repo.as_uri(),"HEAD")):
                     relay.stage(host,[],have,delta,True)
@@ -90,7 +90,7 @@ bulk: dl/cached dl/missing
                         f.write_bytes(content)
                     else:
                         self.assertFalse((delta/"dl").exists())
-                    os.environ.update(MIRRORS=str(local/"mirrors"),RUN_CACHE=tempfile.mkdtemp(dir=root))
+                    os.environ.update(OWRT_MIRRORS=str(local/"mirrors"),OWRT_RUN_CACHE=tempfile.mkdtemp(dir=root))
                     relay.receive(local,delta,True)
                     cache,sha=sources.fetch(relay.TEST)
                     self.assertEqual(relay.git(cache,"show",sha+":README.md"),"3" if i==3 else "1")

@@ -1,6 +1,6 @@
 #!/bin/bash
 set -eo pipefail
-source "$BUILDER/scripts/source.sh"
+source "$OWRT_BUILDER/scripts/source.sh"
 #=================================================
 # File name: preset-terminal-tools.sh
 # System Required: Linux
@@ -22,6 +22,6 @@ fetch zsh-users/zsh-syntax-highlighting ./.oh-my-zsh/custom/plugins/zsh-syntax-h
 fetch zsh-users/zsh-completions ./.oh-my-zsh/custom/plugins/zsh-completions
 
 # Get .zshrc dotfile
-cp "$BUILDER/scripts/.zshrc" .
+cp "$OWRT_BUILDER/scripts/.zshrc" .
 
 popd

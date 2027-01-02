@@ -12,6 +12,7 @@ import sys
 import tempfile
 from plan import ROOT, DATA, SCOPES, PRESETS, DOCKER_MODES, plan, render, symbols, packages, requested_packages
 import sources
+from build_env import upstream_env
 import customize
 import workaround_report
 import resume
@@ -28,7 +29,8 @@ def run(cwd, *cmd, capture=False):
     watch = budget.ACTIVE.get()
     if watch and not capture and cmd[0] == "make":
         return watch.run(cwd,cmd)
-    return subprocess.run(cmd,cwd=cwd,text=True,check=True,
+    env = upstream_env() if cmd[0] in ("make", "./scripts/feeds") else None
+    return subprocess.run(cmd,cwd=cwd,text=True,check=True,env=env,
                           stdout=subprocess.PIPE if capture else None).stdout
 
 
@@ -73,7 +75,6 @@ def fingerprint(g):
 def assemble(g, tree):
     distro, board = g["distro"],g["board"]
     spec = DATA["distros"][distro]
-    os.environ.update(BOARD=board,BACKGROUND="x86.jpg" if board=="x86" else "bg1.jpg")
     sources.export(spec["core"],tree,core=True)
     stages.install_goals(tree)
     target = tree/"target/linux"/board
@@ -129,6 +130,8 @@ def assemble(g, tree):
 
 def index_tree(g, tree):
     run(tree,"bash",ROOT/"scripts/feeds_settings.sh")
+    for action in ("update", "install"):
+        run(tree, "./scripts/feeds", action, "-a")
     configure(g,tree)
 
 
@@ -143,11 +146,11 @@ def refresh(g, tree, ref):
         raise ValueError("Invalid pool directory")
     with tempfile.TemporaryDirectory(dir=tree.parent) as temp:
         fresh = Path(temp)/"openwrt"
-        os.environ["TREE"] = str(fresh)
+        os.environ["OWRT_TREE"] = str(fresh)
         try:
             assemble(g, fresh)
         finally:
-            os.environ["TREE"] = str(tree)
+            os.environ["OWRT_TREE"] = str(tree)
         # Only synchronize source paths. Keep timestamps on identical files
         # and preserve build_dir, staging_dir, signing keys and downloads.
         owned = (".git .github .gitignore .gitattributes LICENSES LICENSE COPYING doc README.md README_EN.md README_JA.md "
@@ -174,7 +177,7 @@ def configure(g,tree):
     (tree/".config").write_text(render(g))
     with (tree.parent/(tree.name+"-defconfig.log")).open("w") as log:
         subprocess.run(["make","defconfig"],cwd=tree,stdout=log,stderr=subprocess.STDOUT,check=True,
-                       env={**os.environ, "LC_ALL":"C"})
+                       env=upstream_env(LC_ALL="C"))
     report=tree.parent/(tree.name+"-defconfig.log")
     content=report.read_text(errors="replace")
     verify_config.check_log(content)
@@ -301,9 +304,9 @@ def overlay(g, device, tree, root):
     link=root/"etc/rc.d/S14builder-grow"
     link.parent.mkdir(exist_ok=True,parents=True)
     link.symlink_to("../init.d/builder-grow")
-    if os.environ.get("STARTUP","").endswith("grow"):
+    if os.environ.get("OWRT_STARTUP","").endswith("grow"):
         (root/"etc/builder-grow.once").write_text("first-boot\n")
-    if os.environ.get("STARTUP","").startswith("enhanced"):
+    if os.environ.get("OWRT_STARTUP","").startswith("enhanced"):
         settings=root/"etc/config/firmware"
         text=settings.read_text().replace("dns 'original'","dns 'smartdns'")
         for flag in ("play","zerotier","geoip"):
@@ -434,7 +437,7 @@ def verify_group(g, work):
     with tempfile.TemporaryDirectory(dir=work,prefix="verify-") as scratch:
         root=Path(scratch)
         tree=root/"openwrt"
-        os.environ["TREE"]=str(tree)
+        os.environ["OWRT_TREE"]=str(tree)
         try:
             prepare(g,tree)
             workaround_report.summary(tree,g["id"])
@@ -481,7 +484,7 @@ def execute(g,a,work):
     if a.stage=="prepare":
         capacity(work,15)
         tree=Path(tempfile.mkdtemp(dir=work,prefix="check-"+g["id"]+"-"))/"openwrt"
-        os.environ["TREE"]=str(tree)
+        os.environ["OWRT_TREE"]=str(tree)
         prepare(g,tree)
         print("Prepared:",tree)
         return
@@ -527,7 +530,7 @@ def execute(g,a,work):
         tree=Path(meta["path"]).resolve()
         if group.resolve() not in tree.parents or meta["key"]!=key or tree.name!="openwrt":
             raise ValueError("Invalid interrupted pool")
-        os.environ["TREE"]=str(tree)
+        os.environ["OWRT_TREE"]=str(tree)
         check_config(g,tree)
         print("Resuming interrupted make:",tree)
     elif compile_pool:
@@ -535,14 +538,14 @@ def execute(g,a,work):
             raise SystemExit("No compatible successful pool")
         candidates = list(stages.candidates(group)) if a.mode=="incremental" else []
         minimum, reason = budget.estimate(work,g,a.stage,warm=bool(candidates))
-        if os.environ.get("FETCH_MODE") != "hosted" and not any((work/"downloads").glob("*")):
+        if os.environ.get("OWRT_FETCH_MODE") != "hosted" and not any((work/"downloads").glob("*")):
             minimum += 4
             reason += " · 本机下载"
         capacity(work,minimum,reason)
         if budget.ACTIVE.get():
             budget.ACTIVE.get().sample()
         tree=Path(tempfile.mkdtemp(dir=group,prefix="pool-"))/"openwrt"
-        os.environ["TREE"]=str(tree)
+        os.environ["OWRT_TREE"]=str(tree)
         prepare(g,tree)
         for old_ref,old,previous in candidates:
             if not stages.compatible(old,tree):
@@ -551,7 +554,7 @@ def execute(g,a,work):
             # Reassemble without any paths generated by defconfig in the temporary tree.
             fresh=tree
             tree=old
-            os.environ["TREE"]=str(tree)
+            os.environ["OWRT_TREE"]=str(tree)
             try:
                 refresh(g,tree,old_ref)
             finally:
@@ -569,7 +572,7 @@ def execute(g,a,work):
         tree=Path(meta["path"]).resolve()
         if group.resolve() not in tree.parents or meta["key"]!=key:
             raise ValueError("Invalid pool path")
-        os.environ["TREE"]=str(tree)
+        os.environ["OWRT_TREE"]=str(tree)
         check_config(g,tree)
         if any(digest(tree/f)!=h for f,h in meta["hashes"].items()):
             raise ValueError("Pool modified, use clean")
@@ -582,7 +585,7 @@ def execute(g,a,work):
                     budget.note("Samba4 仍能探测到已取消的 ICU，保留旧目录，改用新包池。")
                     capacity(work,*budget.estimate(work,g,a.stage))
                     tree=Path(tempfile.mkdtemp(dir=group,prefix="pool-"))/"openwrt"
-                    os.environ["TREE"]=str(tree)
+                    os.environ["OWRT_TREE"]=str(tree)
                     prepare(g,tree)
                     new_pool=True
                     meta={"path":str(tree),"key":key}
@@ -685,7 +688,7 @@ def main():
     p.add_argument("--jobs",type=int,default=12)
     a=p.parse_args()
     groups=plan(a.scope,a.preset,a.custom,a.split,a.docker)
-    if os.environ.get("STARTUP","").endswith("grow"):
+    if os.environ.get("OWRT_STARTUP","").endswith("grow"):
         for group in groups:
             for item in group["images"]:
                 item["name"] += "-autogrow"
@@ -713,8 +716,8 @@ def main():
     work.mkdir(parents=True,exist_ok=True)
     with (work/"build.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        os.environ.update(GIT_TERMINAL_PROMPT="0",BUILDER=str(ROOT),MIRRORS=str(work/"mirrors"))
-        if os.environ.get("FETCH_MODE")=="hosted" and a.stage in ("pool","all") and a.phase in (None,"prepare"):
+        os.environ.update(GIT_TERMINAL_PROMPT="0",OWRT_BUILDER=str(ROOT),OWRT_MIRRORS=str(work/"mirrors"))
+        if os.environ.get("OWRT_FETCH_MODE")=="hosted" and a.stage in ("pool","all") and a.phase in (None,"prepare"):
             receipt=work/"transfers"/(resume.run_id()+".json")
             if not receipt.is_file():
                 raise SystemExit("Missing hosted download receipt on this runner")
@@ -722,7 +725,7 @@ def main():
         for folder in ("mirrors","out"):
             (work/folder).mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=work,prefix="run-") as cache:
-            os.environ["RUN_CACHE"]=cache
+            os.environ["OWRT_RUN_CACHE"]=cache
             for g in groups:
                 token = budget.ACTIVE.set(budget.Watch(work))
                 try:

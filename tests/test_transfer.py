@@ -36,7 +36,7 @@ class TransferTest(unittest.TestCase):
         (self.root / "delta").mkdir()
         (self.root / "delta/delta.json").write_text("{}")
         outputs = self.root / "out"
-        with patch.dict(os.environ, DOCKER_TOKEN="test", DOCKER_USERNAME="test", ROUTE="auto",
+        with patch.dict(os.environ, OWRT_DOCKER_TOKEN="test", OWRT_DOCKER_USERNAME="test", OWRT_ROUTE="auto",
                         GITHUB_OUTPUT=str(outputs), GITHUB_STEP_SUMMARY=""), \
                 patch.object(t, "CHUNK", 1), patch.object(t, "push", side_effect=OSError):
             t.send(self.root)
@@ -70,7 +70,7 @@ class TransferTest(unittest.TestCase):
                 raise TimeoutError()
             return data[start:start+n]
 
-        with patch("disk_budget.check"), patch.dict(os.environ, DIGEST=digest, GITHUB_STEP_SUMMARY=""), patch.object(t, "CHUNK", 40), \
+        with patch("disk_budget.check"), patch.dict(os.environ, OWRT_DIGEST=digest, GITHUB_STEP_SUMMARY=""), patch.object(t, "CHUNK", 40), \
                 patch.object(t, "fetch", fetch), patch.object(t, "anonymous", return_value=""), \
                 patch.object(t, "manifest", return_value=[layer]), patch.object(t.time, "sleep"):
             layer["digest"] = "sha256:" + "0"*64

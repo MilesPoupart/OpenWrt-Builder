@@ -151,7 +151,7 @@ def group_label(group):
 
 
 def main():
-    form = json.loads(os.environ["DISPATCH"])
+    form = json.loads(os.environ["OWRT_DISPATCH"])
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as out:
         try:
             env, groups = resolve(form)

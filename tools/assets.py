@@ -28,7 +28,7 @@ def asset(key):
 
 def download(key):
     url = url_for(key)
-    path = Path(os.environ["RUN_CACHE"]) / Path(key).name
+    path = Path(os.environ["OWRT_RUN_CACHE"]) / Path(key).name
     if path.exists():
         return path
     override = sources.exception("assets", key)
@@ -44,7 +44,7 @@ def download(key):
     if expected is not None:
         if not re.fullmatch("[0-9a-f]{64}", expected):
             raise ValueError("Invalid checksum: "+key)
-        cached = Path(os.environ["MIRRORS"]) / expected
+        cached = Path(os.environ["OWRT_MIRRORS"]) / expected
         if cached.is_file() and hashlib.sha256(cached.read_bytes()).hexdigest() == expected:
             os.link(cached, path)
             return path

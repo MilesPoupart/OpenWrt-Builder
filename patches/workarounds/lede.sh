@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eo pipefail
-source "$BUILDER/scripts/source.sh"
-python3 "$BUILDER/patches/workarounds/ext4.py"
+source "$OWRT_BUILDER/scripts/source.sh"
+python3 "$OWRT_BUILDER/patches/workarounds/ext4.py"
 # Fix mt76 wireless driver
 pushd package/kernel/mt76
 if ! grep -Fq 'disable_usb_sg=1' Makefile; then

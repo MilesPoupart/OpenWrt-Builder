@@ -58,8 +58,8 @@ def fetch(key):
     import fcntl
     url, ref = remote(key)
     name = hashlib.sha256(key.encode()).hexdigest()
-    cache = Path(os.environ["MIRRORS"]) / hashlib.sha256(url.encode()).hexdigest()
-    current = Path(os.environ["RUN_CACHE"]) / name
+    cache = Path(os.environ["OWRT_MIRRORS"]) / hashlib.sha256(url.encode()).hexdigest()
+    current = Path(os.environ["OWRT_RUN_CACHE"]) / name
     with cache.with_suffix(".mutex").open("a") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX)
         if not current.exists() and os.environ.get("OWRT_RELAY"):
@@ -106,7 +106,7 @@ def luci_revision(cache, sha):
 
 
 def export(key, target, part=None, core=False):
-    tree = Path(os.environ["TREE"]).resolve()
+    tree = Path(os.environ["OWRT_TREE"]).resolve()
     dest = Path(target).resolve()
     if (core and dest != tree) or (not core and tree not in dest.parents):
         raise ValueError(f"Destination outside build tree: {dest}")

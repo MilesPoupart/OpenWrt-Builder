@@ -91,14 +91,14 @@ jobs:
       - name: 生成构建计划和摘要
         id: plan
         env:
-          DISPATCH: ${{ toJSON(inputs) }}
+          OWRT_DISPATCH: ${{ toJSON(inputs) }}
         run: python3 .github/dispatch.py
       - name: 检查 Docker Hub 凭据
         id: hub
         if: github.ref == 'refs/heads/main' && steps.plan.outputs.ROUTE == 'auto'
         env:
-          READY: ${{ secrets.DOCKER_TOKEN != '' && secrets.DOCKER_USERNAME != '' }}
-        run: echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          OWRT_READY: ${{ secrets.DOCKER_TOKEN != '' && secrets.DOCKER_USERNAME != '' }}
+        run: echo "ready=$OWRT_READY" >> "$GITHUB_OUTPUT"
       - name: 运行单元测试
         run: env -u GITHUB_STEP_SUMMARY -u GITHUB_OUTPUT python3 -m unittest discover -s tests -v
       - name: 上传构建计划
@@ -123,14 +123,13 @@ jobs:
       actions: read
       contents: read
     env: &build_env
-      STAGE: ${{ needs.plan.outputs.STAGE }}
-      MODE: ${{ needs.plan.outputs.MODE }}
-      FETCH_MODE: ${{ needs.plan.outputs.FETCH_MODE }}
-      SCOPE: ${{ needs.plan.outputs.SCOPE }}
-      PAIRS: ${{ needs.plan.outputs.PAIRS }}
-      PRESET: ${{ needs.plan.outputs.PRESET }}
-      DOCKER_MODE: ${{ needs.plan.outputs.DOCKER_MODE }}
-      SPLIT: ${{ needs.plan.outputs.SPLIT }}
+      OWRT_STAGE: ${{ needs.plan.outputs.STAGE }}
+      OWRT_MODE: ${{ needs.plan.outputs.MODE }}
+      OWRT_SCOPE: ${{ needs.plan.outputs.SCOPE }}
+      OWRT_PAIRS: ${{ needs.plan.outputs.PAIRS }}
+      OWRT_PRESET: ${{ needs.plan.outputs.PRESET }}
+      OWRT_DOCKER_MODE: ${{ needs.plan.outputs.DOCKER_MODE }}
+      OWRT_SPLIT: ${{ needs.plan.outputs.SPLIT }}
     if: >-
       github.ref == 'refs/heads/main' && (needs.plan.outputs.STAGE == 'relay-test' ||
       (needs.plan.outputs.FETCH_MODE == 'hosted' && (needs.plan.outputs.STAGE == 'pool' || needs.plan.outputs.STAGE == 'all')))
@@ -202,9 +201,9 @@ jobs:
       - name: 选择中转方式并发送增量
         id: transfer
         env:
-          ROUTE: ${{ needs.plan.outputs.ROUTE }}
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          DOCKER_TOKEN: ${{ secrets.DOCKER_TOKEN }}
+          OWRT_ROUTE: ${{ needs.plan.outputs.ROUTE }}
+          OWRT_DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          OWRT_DOCKER_TOKEN: ${{ secrets.DOCKER_TOKEN }}
         run: python3 .github/transfer.py send
       - name: 上传增量文件
         uses: actions/upload-artifact@v7
@@ -231,7 +230,7 @@ jobs:
       - name: 分段接收并校验 Docker Hub 增量
         if: needs.prefetch.outputs.channel == 'docker'
         env:
-          DIGEST: ${{ needs.prefetch.outputs.digest }}
+          OWRT_DIGEST: ${{ needs.prefetch.outputs.digest }}
         run: python3 .github/transfer.py pull
       - name: 下载增量文件
         uses: actions/download-artifact@v8
@@ -285,7 +284,7 @@ jobs:
       - name: 更新当天的 Release
         env:
           GH_TOKEN: ${{ github.token }}
-          MATRIX: ${{ needs.plan.outputs.matrix }}
+          OWRT_MATRIX: ${{ needs.plan.outputs.matrix }}
         run: |
           for delay in 0 15 45; do
             sleep "$delay"

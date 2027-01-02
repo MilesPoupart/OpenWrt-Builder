@@ -8,6 +8,7 @@ import shutil
 import signal
 import subprocess
 import sys
+from build_env import upstream_env
 
 GIB = 1024**3
 RESERVE = 10
@@ -148,7 +149,7 @@ class Watch:
 
     def run(self, cwd, cmd):
         self.sample()
-        with subprocess.Popen(cmd,cwd=cwd,start_new_session=True) as child:
+        with subprocess.Popen(cmd,cwd=cwd,env=upstream_env(),start_new_session=True) as child:
             try:
                 while True:
                     try:

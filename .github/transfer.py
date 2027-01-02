@@ -107,7 +107,7 @@ def choose(route, size, configured, speeds):
         return "增量不足 32 MiB"
     if not configured:
         if route == "docker":
-            raise ValueError("请先设置 DOCKER_USERNAME 和 DOCKER_TOKEN")
+            raise ValueError("请先设置 OWRT_DOCKER_USERNAME 和 OWRT_DOCKER_TOKEN")
         return "未配置 Docker Hub 凭据"
     if route == "auto" and speeds and speeds["docker"] < speeds["artifact"] * 1.2:
         return "当前 Docker Hub 测速优势不足 20%"
@@ -115,8 +115,8 @@ def choose(route, size, configured, speeds):
 
 
 def push(root, delta):
-    user = os.environ["DOCKER_USERNAME"]
-    password = os.environ.pop("DOCKER_TOKEN")
+    user = os.environ["OWRT_DOCKER_USERNAME"]
+    password = os.environ.pop("OWRT_DOCKER_TOKEN")
     # Keep a bounded set of new tags. Each receiving job uses its exact immutable digest.
     tag = "builder-" + str(int(os.environ["GITHUB_RUN_NUMBER"]) % 16)
     with tempfile.TemporaryDirectory() as config:
@@ -136,10 +136,10 @@ def push(root, delta):
 
 def send(root):
     delta = root / "delta"
-    route = os.environ["ROUTE"]
+    route = os.environ["OWRT_ROUTE"]
     size = sum(p.stat().st_size for _, p in files(delta))
     speeds = json.loads((root / "inventory.json").read_text()).get("speeds")
-    configured = bool(os.getenv("DOCKER_USERNAME") and os.getenv("DOCKER_TOKEN"))
+    configured = bool(os.getenv("OWRT_DOCKER_USERNAME") and os.getenv("OWRT_DOCKER_TOKEN"))
     reason = choose(route, size, configured, speeds)
     if not reason:
         try:
@@ -211,7 +211,7 @@ def extract(stream, dest):
 
 
 def pull(root):
-    digest = os.environ["DIGEST"]
+    digest = os.environ["OWRT_DIGEST"]
     if not DIGEST.fullmatch(digest):
         raise ValueError("Missing digest")
     layer, = manifest(digest, anonymous())

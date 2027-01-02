@@ -26,8 +26,8 @@ class Tracking(unittest.TestCase):
                 git("add", ".")
                 git("-c","user.name=test","-c","user.email=test@example.org","commit","-qm",file)
             def next_run():
-                os.environ["RUN_CACHE"] = tempfile.mkdtemp(dir=root)
-            os.environ["MIRRORS"] = tmp
+                os.environ["OWRT_RUN_CACHE"] = tempfile.mkdtemp(dir=root)
+            os.environ["OWRT_MIRRORS"] = tmp
             git("init", "-q")
             (repo/"pkg").mkdir()
             commit("pkg/first")

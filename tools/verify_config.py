@@ -1,5 +1,5 @@
 """Permanent checks shared by fresh, incremental and image-only builds."""
-import os
+from build_env import upstream_env
 import re
 import subprocess
 import tempfile
@@ -26,7 +26,7 @@ def resolve(tree, source, output, top="Config.in", strict=True):
     result = subprocess.run(["scripts/config/conf", f"--defconfig={source}",
                              "-w", str(output), str(top)], cwd=tree,
                             capture_output=True, text=True, check=True,
-                            env={**os.environ, "LC_ALL": "C"})
+                            env=upstream_env(LC_ALL="C"))
     log = result.stdout + result.stderr
     if strict:
         check_log(log)
@@ -59,7 +59,7 @@ def dynamic_versions(tree, selected):
         # Read the very variable used for --info version; no package targets run.
         result = subprocess.run(
             ["make", "-sn", "TOPDIR="+str(tree.resolve()), "-f", "Makefile", "-f", "-", "builder-version"],
-            cwd=directory, text=True, check=True, stdout=subprocess.PIPE,
+            cwd=directory, text=True, check=True, stdout=subprocess.PIPE, env=upstream_env(),
             input="builder-version:\n\t$(info BUILDER_VERSION=$(APK_VERSION_"+name+"))\n\t@:\n")
         versions = re.findall(r"(?m)^BUILDER_VERSION=(\S+)$", result.stdout)
         if len(versions) != 1:

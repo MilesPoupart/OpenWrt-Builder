@@ -173,5 +173,5 @@ if __name__=="__main__":
     run = int(os.environ["GITHUB_RUN_ID"])
     info = api(f"repos/{{owner}}/{{repo}}/actions/runs/{run}")
     day = datetime.fromisoformat(info["created_at"].replace("Z","+00:00")).astimezone(timezone(timedelta(hours=8))).date()
-    files = verified(Path("artifacts"),json.loads(os.environ["MATRIX"]),run)
+    files = verified(Path("artifacts"),json.loads(os.environ["OWRT_MATRIX"]),run)
     publish(str(day),run,os.environ["GITHUB_REPOSITORY"],files,os.environ["GITHUB_SHA"])

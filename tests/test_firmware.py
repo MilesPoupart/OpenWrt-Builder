@@ -30,7 +30,7 @@ class Firmware(unittest.TestCase):
     def test_overlay(self):
         g = plan("custom","lite","immortal/r5c")[0]
         for startup in ("standard","enhanced-grow"):
-            with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, STARTUP=startup), patch.object(build.assets,"install"):
+            with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, OWRT_STARTUP=startup), patch.object(build.assets,"install"):
                 tree = Path(tmp)
                 (tree/"files").mkdir()
                 root = tree/"overlay"

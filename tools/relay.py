@@ -58,7 +58,7 @@ def inventory(work,groups):
     pools={}
     for g in groups:
         ref=work/g["id"]/(build.fingerprint(g)+".json")
-        if ref.is_file() and os.environ.get("MODE")=="incremental":
+        if ref.is_file() and os.environ.get("OWRT_MODE")=="incremental":
             pools[g["id"]]=json.loads(ref.read_text()).get("inputs",[])
     # No local paths, credentials, .git configs, signing keys or file contents.
     message(f"本机缓存 · {len(refs)} 个源码引用，{len(downloads)} 个下载文件，{len(pools)} 个可复用包池")
@@ -116,7 +116,7 @@ def stage(work,groups,have,out,smoke=False):
             continue
         with tempfile.TemporaryDirectory(dir=work) as tmp:
             tree=Path(tmp)/"openwrt"
-            os.environ["TREE"]=str(tree)
+            os.environ["OWRT_TREE"]=str(tree)
             build.prepare(g,tree)
             inputs.update(json.loads(x)[0] for x in (tree.parent/"inputs.jsonl").read_text().splitlines())
             (tree/"dl").mkdir(exist_ok=True)
@@ -204,9 +204,9 @@ def receive(work,delta,smoke=False):
         assert (work/"downloads/test.txt").read_bytes()==b"OpenWrt Builder relay test\n"
         os.environ["OWRT_RELAY"]=str(receipt)
         with tempfile.TemporaryDirectory(dir=work) as tmp:
-            os.environ["TREE"]=str(Path(tmp)/"openwrt")
-            sources.export(TEST,os.environ["TREE"],core=True)
-            assert (Path(os.environ["TREE"])/"README.md").is_file()
+            os.environ["OWRT_TREE"]=str(Path(tmp)/"openwrt")
+            sources.export(TEST,os.environ["OWRT_TREE"],core=True)
+            assert (Path(os.environ["OWRT_TREE"])/"README.md").is_file()
     message(f"本机接收 · 校验 {len(snapshot)} 个源码引用，新增 {len(index['downloads'])} 个依赖文件")
 
 
@@ -215,21 +215,21 @@ def main():
     p.add_argument("action",choices=("inventory","stage","receive"))
     a=p.parse_args()
     env=os.environ
-    smoke=env["STAGE"]=="relay-test"
+    smoke=env["OWRT_STAGE"]=="relay-test"
     work=Path(env.get("OWRT_WORK","~/owrt-build")).expanduser().resolve()
     if smoke:
         work=work/"relay-test"
     base=Path(env["RUNNER_TEMP"])
-    groups=[] if smoke else plan(env["SCOPE"],env["PRESET"],env["PAIRS"],env["SPLIT"]=="true",env["DOCKER_MODE"])
+    groups=[] if smoke else plan(env["OWRT_SCOPE"],env["OWRT_PRESET"],env["OWRT_PAIRS"],env["OWRT_SPLIT"]=="true",env["OWRT_DOCKER_MODE"])
     for folder in ("mirrors","downloads"):
         (work/folder).mkdir(exist_ok=True,parents=True)
-    env.update(MIRRORS=str(work/"mirrors"),BUILDER=str(build.ROOT),GIT_TERMINAL_PROMPT="0")
+    env.update(OWRT_MIRRORS=str(work/"mirrors"),OWRT_BUILDER=str(build.ROOT),GIT_TERMINAL_PROMPT="0")
     with (work/"build.lock").open("a") as lock,tempfile.TemporaryDirectory(dir=work) as tmp:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        env["RUN_CACHE"]=tmp
+        env["OWRT_RUN_CACHE"]=tmp
         if a.action=="inventory":
             if not smoke:
-                build.budget.preflight(work,groups,env["MODE"],env["STAGE"],build.fingerprint)
+                build.budget.preflight(work,groups,env["OWRT_MODE"],env["OWRT_STAGE"],build.fingerprint)
             resume.save(base/"inventory.json",inventory(work,groups))
         elif a.action=="stage":
             stage(work,groups,json.loads((base/"inventory.json").read_text()),base/"delta",smoke)
