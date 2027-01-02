@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from build import fingerprint
-from plan import CORE_CHOICES, plan
+from plan import CORE_CHOICES, DATA, plan
 
 DEVICES = {"R2S": "r2s", "R5C": "r5c", "P2": "x86"}
 TARGETS = {"不编译": ()}
@@ -100,6 +100,10 @@ def summary(form, env, groups):
             device = "畅网 P2" if image["device"] == "x86" else image["device"].upper()
             docker = "带" if image["docker"] else "不带"
             lines.append(f'| {g["id"]} | {source} | {device} | {image["version"].title()} | {docker} |')
+    for distro in dict.fromkeys(g["distro"] for g in groups):
+        feeds = DATA["distros"][distro]
+        label = "LEDE" if distro == "lede" else "ImmortalWrt"
+        lines += ["", f"{label} 主源 · LuCI `{feeds['luci']}` · packages `{feeds['packages']}`"]
     return "\n".join(lines)
 
 
@@ -115,7 +119,7 @@ def main():
         print(report)
         print(report, file=out)
     matrix = {"include": [{"group": g["id"], "label": group_label(g), "core": g["core"], "images": [i["name"] for i in g["images"]],
-                           "key": fingerprint(g)} for g in groups]}
+                           "key": fingerprint(g), "attachments": True} for g in groups]}
     Path("plan.json").write_text(json.dumps(matrix, indent=2) + "\n", encoding="utf8")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as out:
         print("matrix=" + json.dumps(matrix), file=out)

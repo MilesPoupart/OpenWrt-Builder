@@ -35,6 +35,7 @@ class Builder(unittest.TestCase):
     def test_lite_union(self):
         from plan import DATA
         required = {"luci-app-"+a for a in DATA["base_apps"]} | set(DATA["base_packages"])
+        self.assertTrue({"coreutils-base64", "dropbear", "openssh-sftp-server", "fdisk"} <= required)
         self.assertTrue({"luci-app-"+a for a in (
             "cifs-mount frpc frps irqbalance linkease lucky netdata nfs oaf openlist2 "
             "samba4 vlmcsd vsftpd wrtbwmon").split()} <= required)

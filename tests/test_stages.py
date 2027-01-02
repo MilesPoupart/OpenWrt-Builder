@@ -80,13 +80,18 @@ class PhaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"image pair"):
             self.phase("upload")
         out=resume.output(self.work,self.g["id"],"test")
-        (out/"complete.json").write_text("{}")
+        server=out/"packages-server.zip"
+        server.write_bytes(b"feed")
+        resume.save(out/"complete.json",dict(group=self.g,server_sha256=build.digest(server)))
         for item in self.g["images"]:
             (out/item["name"]).mkdir()
             (out/item["name"]/"installed.manifest").write_text("kernel - 6.12\n")
         with patch.object(resume,"valid",return_value=True),patch.object(build,"artifact_path") as emit:
             self.phase("upload")
             emit.assert_called_once_with(out)
+            server.write_bytes(b"broken")
+            with self.assertRaisesRegex(ValueError, "image pair"):
+                self.phase("upload")
         self.assertFalse(self.commands)
 
     def test_clean_ignores_old_run(self):

@@ -52,7 +52,9 @@ OpenWrt Builder 合并了 [OpenWrt_RockChip](https://github.com/MilesPoupart/Ope
 - **P2 full** 另有 HomeProxy、OpenVPN 服务端、SQM 队列管理、Transmission、Rclone、硬盘休眠和 nlbwmon 长期流量报表。其他版本也保留 nlbwmon 统计后台。启用 OpenVPN 服务端前，请将示例证书和私钥换成自己的。
 - **LEDE** 带 OUI 设备厂商识别。R2S 和 R5C 的 LEDE full 还带 Adbyby Plus 和 VSSR。两套源码的实际 Linux 内核版本见每条发布记录的下载表。
 
-具体预装包可在镜像目录的 `installed.manifest` 中查看。预装插件仍需按用途配置和启用。
+在 Release 的「配套文件」中下载 `installed.manifest`，可以按包名和版本核对实际预装内容。`config.buildinfo` 和 `packages-server.zip` 对应编译组，同组多个版本可能共用软件源，ZIP 里的包不一定全部预装。预装插件仍需按用途配置和启用。
+
+`sha256sums` 使用公开下载文件名。x86 另有根文件系统归档 `rootfs.tar.gz`，刷写整盘请选 `combined-efi` 镜像。
 
 ## 下载与识别镜像
 

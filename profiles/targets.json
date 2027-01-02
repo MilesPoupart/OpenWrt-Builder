@@ -50,7 +50,7 @@
   ],
   "base_packages": [
     "nlbwmon","luci-theme-argon","dropbear","openssh-sftp-client","openssh-sftp-server","fdisk",
-    "coreutils-timeout","sfdisk","partx-utils","resize2fs","sqlite3-cli","ruby-json","ruby-zlib","ruby-tmpdir","ruby-digest",
+    "coreutils-base64","coreutils-timeout","sfdisk","partx-utils","resize2fs","sqlite3-cli","ruby-json","ruby-zlib","ruby-tmpdir","ruby-digest",
     "etherwake","bandix","dufs","pptpd","homebox","ookla-speedtest","miniupnpd-nftables"
   ],
   "required_backends": [

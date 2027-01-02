@@ -24,6 +24,109 @@ def pair(name, run):
 
 
 class Release(unittest.TestCase):
+    def test_companion_files_and_integrity(self):
+        import hashlib
+        import zipfile
+        for device in ("r2s","x86"):
+            with self.subTest(device=device), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                g = build.plan("custom","variants","lede/"+device)[0]
+                group = g["id"]
+                out = root/f"firmware-{group}-5"
+                out.mkdir()
+                tree = root/"tree"
+                for repo in ("packages/test/base",f"targets/{g['board']}/{g['sub']}/packages"):
+                    feed = tree/"bin"/repo
+                    feed.mkdir(parents=True)
+                    (feed/"test.apk").write_bytes(b"package")
+                    (feed/"packages.adb").write_bytes(b"index")
+                    (feed/"private.key").write_text("exclude")
+                digest = release.archive_feed(tree,g,out)
+                self.assertEqual(release.archive_feed(tree,g,out),digest)
+                with zipfile.ZipFile(out/release.FEED_ZIP) as z:
+                    self.assertEqual(len(z.namelist()),4)
+                    self.assertTrue(all(n.startswith("packages-server/web/snapshots/") and
+                                        n.endswith((".apk","packages.adb")) for n in z.namelist()))
+                names = [i["name"] for i in g["images"]]
+                matrix = {"include":[dict(group=group,core=g["core"],images=names,attachments=True)]}
+                resume.save(out/"complete.json",dict(group=g,server_sha256=digest))
+                for item in g["images"]:
+                    variant = item["name"]
+                    folder = out/variant
+                    folder.mkdir()
+                    resume.save(folder/"profile.json", item)
+                    (folder/"installed.manifest").write_text("kernel - 6.18.71~abi-r1")
+                    (folder/"config.buildinfo").write_text("CONFIG_IB=y")
+                    kind = "sysupgrade" if device=="r2s" else "combined-efi"
+                    if device == "x86":
+                        (folder/"rootfs.tar.gz").write_bytes(b"root")
+                    for fs in release.PAIR:
+                        (folder/f"{variant}-{fs}-{kind}.img.gz").write_bytes(b"firmware")
+                    sums = [build.digest(f)+"  "+f.name for f in folder.iterdir()]
+                    (folder/"sha256sums").write_text("\n".join(sums))
+                    self.assertTrue(resume.valid(folder,item,build.digest))
+                files = release.verified(root,matrix,5)
+                self.assertEqual(len({n for v in files.values() for n in v if n.endswith(".zip")}),1)
+                for name, parts in files.items():
+                    self.assertEqual(len(parts),7 if device=="x86" else 6)
+                    sums = parts[name+"-r5-sha256sums"][0].read_text().splitlines()
+                    self.assertEqual(len(sums),len(parts)-1)
+                    for line in sums:
+                        sha, filename = line.split("  ")
+                        self.assertEqual(sha,hashlib.sha256(parts[filename][0].read_bytes()).hexdigest())
+                damaged = folder/("rootfs.tar.gz" if device=="x86" else "config.buildinfo")
+                damaged.write_bytes(b"bad")
+                self.assertFalse(resume.valid(folder,item,build.digest))
+                with self.assertRaisesRegex(ValueError,"Damaged artifact"):
+                    release.verified(root,matrix,5)
+                (out/release.FEED_ZIP).write_bytes(b"bad")
+                with self.assertRaisesRegex(ValueError,"package repository"):
+                    release.verified(root,matrix,5)
+                (feed/"packages.adb").unlink()
+                with self.assertRaisesRegex(ValueError,"APK index"):
+                    release.archive_feed(tree,g,out)
+
+    def test_preserve_shared_server_until_last_variant_replaced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key="lede-r2s-lite"
+            sibling="lede-r5c-full"
+            old,other=pair(key,1),pair(sibling,1)
+            old_index=dict(name="lede-rockchip-r1-packages-server.zip",id=67,state="uploaded")
+            old_manifest=dict(name=key+"-r1-installed.manifest",id=68,state="uploaded")
+            assets=[old_index,old_manifest,*old,*other,*pair(key,2)]
+            rel=dict(id=10,draft=False,body="",tag_name="2027-01-02")
+            with patch.object(release.subprocess,"check_output",return_value=json.dumps([[rel]])), \
+                 patch.object(release,"current_assets",return_value=assets), \
+                 patch.object(release,"api",return_value=rel) as api:
+                def deleted():
+                    api.reset_mock()
+                    release.publish(rel["tag_name"],2,"u/r",{key:{a["name"]:(Path(tmp)/"f",a["digest"])
+                                    for a in pair(key,2)}},"commit")
+                    return [int(c.args[0].split("/")[-1]) for c in api.call_args_list
+                            if len(c.args)>1 and c.args[1]=="DELETE"]
+                deleted_first=deleted()
+                self.assertNotIn(67,deleted_first)
+                self.assertIn(68,deleted_first)
+                assets.extend(pair(sibling,2))
+                self.assertIn(67,deleted())
+
+    def test_x86_imagebuilder_rootfs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp)
+            config = tree/".config"
+            config.write_text("CONFIG_IB=y\n# CONFIG_TARGET_ROOTFS_TARGZ is not set\n")
+            build.enable_rootfs(tree)
+            build.enable_rootfs(tree)
+            self.assertEqual(config.read_text(),"CONFIG_IB=y\nCONFIG_TARGET_ROOTFS_TARGZ=y\n")
+            with self.assertRaises(ValueError):
+                build.collect_rootfs(tree,tree)
+            (tree/"lede-x86-generic-rootfs.tar.gz").write_bytes(b"generic")
+            build.collect_rootfs(tree,tree)
+            self.assertEqual((tree/"rootfs.tar.gz").read_bytes(),b"generic")
+            (tree/"immortal-x86-generic-targz-rootfs.tar.gz").write_bytes(b"variant")
+            build.collect_rootfs(tree,tree)
+            self.assertEqual((tree/"rootfs.tar.gz").read_bytes(),b"variant")
+
     def test_manifest_kernel(self):
         for v in ("6.18.65-1-abc","6.18.65~abc-r1","6.18.65"):
             self.assertEqual(release.kernel_version("kernel - "+v+"\nkmod-usb - 1"),"6.18.65")

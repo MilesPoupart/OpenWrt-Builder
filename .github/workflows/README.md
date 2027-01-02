@@ -19,7 +19,16 @@
 | LEDE | **coolsnowwolf/lede** | MilesPoupart/lede | 所选仓库的默认分支 |
 | ImmortalWrt | immortalwrt/immortalwrt | **MilesPoupart/immortalwrt** | openwrt-25.12 |
 
-粗体为默认仓库。切换只影响该套主源码。预览的 Summary 列出仓库链接、分支、设备、插件与 Docker。预览结束后需要重新打开菜单选择编译任务。
+粗体为默认仓库。切换只影响该套主源码。
+
+| 系列 | LuCI 主源 | packages 主源 |
+| --- | --- | --- |
+| LEDE | `MilesPoupart/luci@openwrt-25.12` | `MilesPoupart/packages` 默认分支 |
+| ImmortalWrt | `immortalwrt/luci@openwrt-25.12` | `immortalwrt/packages@openwrt-25.12` |
+
+单独覆盖的包见 [公共清单](../../profiles/sources/common.txt)、[LEDE 清单](../../profiles/sources/lede.txt) 和 [ImmortalWrt 清单](../../profiles/sources/immortal.txt)。
+
+预览的 Summary 列出仓库链接、分支、设备、插件与 Docker。预览结束后需要重新打开菜单选择编译任务。
 
 按设备默认时，仅 ImmortalWrt 的 R5C 和 P2 选 Full、带 Docker，其余组合选 Lite、不带 Docker。插件和 Docker 可以分别覆盖。选「Lite + Full」和「两版都要」，每台设备会得到四种组合，各有 ext4 和 SquashFS 两份镜像。
 
@@ -55,6 +64,8 @@
 ## 发布与更新
 
 按原运行开始时间的北京时间日期合并到每天一条 Release。相同源码系列、设备、插件和 Docker 组合只保留最新运行的完整镜像对。切换主仓库或 OpenClash 设置时也会更新同一组合。先核对新文件和哈希、更新下载链接，再移除被替代的旧文件。旧运行重跑不会覆盖更新的完整组合。
+
+每个组合发布两份镜像、实际安装清单、包池配置和按公开文件名生成的 SHA256 校验清单。x86 另外发布 ImageBuilder 为该组合生成的 rootfs.tar.gz。同一编译组只上传一份 packages-server.zip，包含 `packages-server/web/snapshots/` 下的软件包、目标平台内核包和 APK 索引。直到最后一个引用它的组合被替换，旧 ZIP 才会清理。
 
 手动补充说明请写在 `<!-- builder:begin -->` 和 `<!-- builder:end -->` 标记之外。修改固件内容应提交更改后重新出包，保留原文件名与校验值的对应关系。
 

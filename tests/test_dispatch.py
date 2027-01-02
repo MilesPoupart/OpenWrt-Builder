@@ -62,6 +62,11 @@ class DispatchTest(unittest.TestCase):
         env, groups = resolve(self.form)
         self.assertEqual(env["STAGE"], "plan")
         self.assertEqual(groups[0]["images"][0]["name"],"lede-r2s-lite")
+        from plan import DATA
+        text = summary(self.form,env,groups)
+        for key in ("luci","packages"):
+            self.assertIn(DATA["distros"]["lede"][key],text)
+            self.assertNotIn(DATA["distros"]["immortal"][key],text)
         form = dict(self.form, immortal="R5C + P2")
         self.assertEqual([i["name"] for g in resolve(form)[1] for i in g["images"]],
                          ["lede-r2s-lite","immortal-r5c-full-docker","immortal-x86-full-docker"])

@@ -26,6 +26,15 @@ def output(work, group, key):
     return path
 
 
+def complete(out, group, digest):
+    try:
+        saved = json.loads((out/"complete.json").read_text())
+        return (saved["group"] == group and
+                saved["server_sha256"] == digest(out/"packages-server.zip"))
+    except (OSError, KeyError, ValueError):
+        return False
+
+
 def valid(folder, item, digest):
     try:
         expected = {name:h for h,name in (row.split("  ",1) for row in
@@ -33,6 +42,8 @@ def valid(folder, item, digest):
         kind = "combined-efi" if item["device"]=="x86" else "sysupgrade"
         required = {item["name"]+"-"+fs+"-"+kind+".img.gz" for fs in ("ext4","squashfs")}
         required.update(["profile.json","installed.manifest","config.buildinfo"])
+        if item["device"] == "x86":
+            required.add("rootfs.tar.gz")
         return (required<=expected.keys() and json.loads((folder/"profile.json").read_text())==item
                 and all(Path(f).name==f and digest(folder/f)==h for f,h in expected.items()))
     except (OSError,ValueError):

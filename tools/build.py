@@ -17,6 +17,7 @@ from build_env import upstream_env
 import customize
 import workaround_report
 import resume
+import release
 import stages
 import assets
 import image_verify
@@ -374,6 +375,21 @@ def missing_libraries(names):
             if not any(re.fullmatch(re.escape(lib) + r"[0-9]*", p) for p in names)}
 
 
+def enable_rootfs(ib):
+    # Only the per-variant ImageBuilder knows the final packages and overlay.
+    config = ib/".config"
+    lines = [line for line in config.read_text().splitlines()
+             if line not in {"# CONFIG_TARGET_ROOTFS_TARGZ is not set", "CONFIG_TARGET_ROOTFS_TARGZ=y"}]
+    config.write_text("\n".join(lines + ["CONFIG_TARGET_ROOTFS_TARGZ=y", ""]))
+
+
+def collect_rootfs(images, out):
+    archives = list(images.glob("*-targz-rootfs.tar.gz")) or list(images.glob("*-rootfs.tar.gz"))
+    if len(archives) != 1 or not archives[0].stat().st_size:
+        raise ValueError("Expected one x86 rootfs archive")
+    shutil.copy2(archives[0], out/"rootfs.tar.gz")
+
+
 def image(g, item, tree, files, out):
     device=item["device"]
     d=g["devices"][device]
@@ -392,6 +408,8 @@ def image(g, item, tree, files, out):
         run(tmp,"tar","-xf",files[0])
         ib, = tmp.glob("*imagebuilder*")
         runpy.run_path(str(IB_FIXES/"prepare.py"))["apply"](ib, g["distro"], tree)
+        if device == "x86":
+            enable_rootfs(ib)
         info=run(ib,"make","info",capture=True)
         defaults=ib_defaults(ib,info,d["profile"])
         args+=["-"+p for p in ib_exclusions(item,names,defaults)]
@@ -420,6 +438,8 @@ def image(g, item, tree, files, out):
             img, = images.glob(f"*-{fs}-{kind}.img.gz")
             image_verify.verify(img, tree/"staging_dir/host/bin/fwtool", d["profile"], d["target"])
             shutil.copy2(img,out/(item["name"]+"-"+fs+"-"+kind+".img.gz"))
+        if device == "x86":
+            collect_rootfs(images, out)
         shutil.copy2(files[1],out/"config.buildinfo")
         shutil.copy2(tree.parent/(tree.name+"-defconfig.log"),out/"defconfig.log")
         (out/"profile.json").write_text(json.dumps(item,indent=2))
@@ -506,8 +526,8 @@ def execute(g,a,work):
         raise ValueError("Phased jobs require a persistent Actions run ID")
     if a.stage in ("all","image"):
         out=resume.output(work,g["id"],key)
-        if (out/"complete.json").is_file() and all(
-                resume.valid(out/i["name"],i,digest) for i in g["images"]):
+        if (resume.complete(out, g, digest) and
+                all(resume.valid(out/i["name"],i,digest) for i in g["images"])):
             check_supersets(g,out)
             artifact_path(out)
             return
@@ -681,7 +701,8 @@ def execute(g,a,work):
     for item in g["images"]:
         resume.render(out,item,digest,lambda folder: image(g,item,tree,outputs(g,tree),folder))
     check_supersets(g, out)
-    resume.save(out/"complete.json",{"key":key,"group":g})
+    server_hash = release.archive_feed(tree, g, out)
+    resume.save(out/"complete.json",{"key":key,"group":g,"server_sha256":server_hash})
     artifact_path(out)
     print("Verified:",out)
 

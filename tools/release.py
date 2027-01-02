@@ -1,12 +1,14 @@
-"""Publish verified firmware pairs. Only the hosted publish job needs write access."""
+"""Assemble the package repository and publish validated firmware and attachments."""
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
+import zipfile
 from plan import CORE_CHOICES, core_source
 
 START = "<!-- builder:begin -->"
@@ -15,6 +17,59 @@ PAIR = ("ext4", "squashfs")
 NAME = r"(lede|immortal)-(r2s|r5c|x86)-(lite|full)(-docker)?"
 ASSET = re.compile(rf"({NAME})-r([0-9]+)-(ext4|squashfs)-(sysupgrade|combined-efi)(?:-linux(\d+\.\d+\.\d+))?(?:-src-(MilesPoupart|immortalwrt))?\.img\.gz")
 BASE = "repos/{owner}/{repo}/releases"
+EXTRA = re.compile(rf"({NAME})-r([0-9]+)-(installed\.manifest|config\.buildinfo|rootfs\.tar\.gz|sha256sums)")
+FEED_ZIP = "packages-server.zip"
+
+
+def archive_feed(tree, group, out):
+    """One deterministic repository per build group, shared by all its variants."""
+    target = Path("targets") / group["board"] / group["sub"] / "packages"
+    dest = out/FEED_ZIP
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        path = Path(tmp)/FEED_ZIP
+        with zipfile.ZipFile(path, "w") as archive:
+            for area in (Path("packages"), target):
+                root = tree/"bin"/area
+                if root.is_symlink() or not root.is_dir():
+                    raise ValueError(f"Missing package repository: {area}")
+                count = 0
+                for src in sorted(root.rglob("*")):
+                    if src.is_symlink():
+                        raise ValueError(f"Unexpected repository link: {src}")
+                    if src.is_dir():
+                        continue
+                    if src.suffix == ".apk":
+                        index = src.parent/"packages.adb"
+                        if not index.is_file() or not index.stat().st_size:
+                            raise ValueError(f"Missing APK index: {index}")
+                        count += 1
+                    elif src.name != "packages.adb":
+                        continue
+                    if not src.is_file() or not src.stat().st_size:
+                        raise ValueError(f"Invalid package or index: {src}")
+                    name = "packages-server/web/snapshots/" + src.relative_to(tree/"bin").as_posix()
+                    entry = zipfile.ZipInfo(name)
+                    entry.external_attr = 0o100644 << 16
+                    with src.open("rb") as stream, archive.open(entry, "w") as member:
+                        shutil.copyfileobj(stream, member, 1024*1024)
+                if not count:
+                    raise ValueError(f"No APKs in {root}")
+        path.replace(dest)
+    return checksum(dest)
+
+
+def server_name(group, run):
+    return f"{group}-r{run}-{FEED_ZIP}"
+
+
+def server_for(variant, run, available):
+    distro, device, *_ = variant.split("-")
+    group = distro + ("-x86" if device=="x86" else "-rockchip")
+    for key in (group+"-"+device, group):
+        name = server_name(key,run)
+        if name in available:
+            return name
+    return None
 
 
 def api(path, method="GET", **payload):
@@ -63,6 +118,11 @@ def verified(root, matrix, run):
         actual = [image["name"] for image in complete["group"]["images"]]
         if not planned or sorted(planned) != sorted(actual):
             raise ValueError("Wrong artifact variants")
+        server = directory/FEED_ZIP
+        server_hash = complete.get("server_sha256")
+        if group.get("attachments") or server_hash or server.exists():
+            if not server_hash or checksum(server) != server_hash:
+                raise ValueError("Missing or damaged package repository")
         for name in planned:
             match = re.fullmatch(NAME,name)
             if not match or name in result:
@@ -84,6 +144,24 @@ def verified(root, matrix, run):
                 if not file.stat().st_size or checksum(file)!=sums[file.name]:
                     raise ValueError(f"Damaged artifact: {file}")
                 result[name][f"{name}-r{run}-{fs}-{kind}-linux{kernel}{suffix}.img.gz"] = (file,"sha256:"+sums[file.name])
+            # Older artifacts have no server. Keep reruns of those runs usable.
+            if server_hash:
+                prefix = f"{name}-r{run}-"
+                extra = {server_name(group["group"], run):(server,"sha256:"+server_hash)}
+                names = ["installed.manifest","config.buildinfo"]
+                if match[2] == "x86":
+                    names.append("rootfs.tar.gz")
+                for part in names:
+                    file = folder/part
+                    if not file.stat().st_size or (file != manifest and checksum(file)!=sums[part]):
+                        raise ValueError("Damaged artifact: "+part)
+                    extra[prefix+part] = (file,"sha256:"+sums[part])
+                public = folder/"release-sha256sums"
+                public.write_text("".join(h[7:]+"  "+n+"\n" for n,(_,h) in
+                                          sorted({**extra, **result[name]}.items())))
+                extra[prefix+"sha256sums"] = (public, "sha256:"+checksum(public))
+                # Upload attachments first. The second image makes this run eligible.
+                result[name] = {**extra, **result[name]}
     if not result:
         raise ValueError("No firmware")
     return result
@@ -114,6 +192,8 @@ def notes(old, assets, winners, repo, tag):
             "", f"[插件差异、默认地址与首次登录](https://github.com/{repo}#readme) · 刷写前请备份配置并核对下方 SHA256。","",
             "| 设备 | 源码 | Linux 内核 | 插件 | Docker | ext4 | SquashFS | 构建 |",
             "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+    available = {a["name"] for a in assets if a["state"]=="uploaded"}
+    attachments = []
     hashes = []
     for name, run in sorted(winners.items(),key=lambda x:x[0].split("-")[1]):
         distro,device,tier,docker = re.fullmatch(NAME,name).groups()
@@ -134,6 +214,18 @@ def notes(old, assets, winners, repo, tag):
         link = "https://github.com/"+project+("/tree/"+branch if branch else "")
         rows.append("| "+" | ".join([label,f"[{src} · {project}]({link})",kernel,tier,"带" if docker else "无",*links,
                     f"[记录](https://github.com/{repo}/actions/runs/{run})"])+" |")
+        prefix = f"{name}-r{run}-"
+        extra = [(prefix+"installed.manifest","安装清单"), (prefix+"config.buildinfo","编译配置"),
+                 (server_for(name,run,available),"软件源 ZIP"), (prefix+"sha256sums","SHA256"),
+                 (prefix+"rootfs.tar.gz","RootFS")]
+        links = [f"[{title}](https://github.com/{repo}/releases/download/{tag}/{file})"
+                 for file,title in extra if file in available]
+        if links:
+            attachments.append(f"- **{name}** · " + " · ".join(links))
+    if attachments:
+        rows += ["","### 配套文件","",
+                 "安装清单对应实际固件。编译配置与软件源由同组固件共享，可能包含本版未安装的软件包。","",
+                 *attachments]
     block = "\n".join([START,*rows,"","<details><summary>SHA256 校验值</summary>","","```",*hashes,"```","","</details>",END])
     if START not in old and END not in old:
         return (old+"\n\n"+block).strip()
@@ -172,6 +264,10 @@ def publish(tag, run, repo, files, sha):
             if latest.get(variant,0)>run:
                 continue
             for name,(file,digest) in pair.items():
+                if name in required:
+                    if required[name] != digest:
+                        raise ValueError("Conflicting shared asset: "+name)
+                    continue
                 required[name] = digest
                 if name in existing:
                     a = existing[name]
@@ -194,9 +290,21 @@ def publish(tag, run, repo, files, sha):
                 r["tag_name"]>tag for page in releases for r in page)
     api(BASE+"/"+str(rid),"PATCH",body=body,draft=False,make_latest="false" if newer else "true")
     # Only remove superseded Builder assets after the new links are live.
+    available = {a["name"] for a in assets}
+    obsolete = set()
+    keep = set()
     for a in assets:
-        m = ASSET.fullmatch(a["name"])
-        if m and int(m[6])<winners.get(m[1],0):
+        m = ASSET.fullmatch(a["name"]) or EXTRA.fullmatch(a["name"])
+        if not m:
+            continue
+        variant, revision = m[1], int(m[6])
+        server = server_for(variant, revision, available)
+        if revision < winners.get(variant,0):
+            obsolete.update((a["name"], server))
+        else:
+            keep.add(server)
+    for a in assets:
+        if a["name"] in obsolete and a["name"] not in keep:
             api(BASE+"/assets/"+str(a["id"]),"DELETE")
 
 
