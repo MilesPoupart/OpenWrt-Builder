@@ -1,5 +1,9 @@
-name: OpenWrt Builder
-run-name: ${{ inputs.stage }} · ${{ inputs.scope }} · ${{ inputs.preset }} · ${{ inputs.docker }}
+name: 构建 OpenWrt 固件
+run-name: >-
+  ${{ inputs.stage == '只测试下载中转' && format('测试下载中转 · {0}', inputs.fetch_mode)
+      || format('{0} · {1} · {2} · {3}', inputs.scope, inputs.stage,
+                inputs.preset == '按设备默认' && '默认插件' || inputs.preset,
+                inputs.docker == '按设备默认' && '默认 Docker 设置' || inputs.docker == '带和不带都要' && 'Docker 两版' || inputs.docker) }}
 on:
   workflow_dispatch:
     inputs:
@@ -64,7 +68,7 @@ env:
 
 jobs:
   plan:
-    name: 构建计划与上游检查
+    name: 生成计划并检查上游
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -80,21 +84,24 @@ jobs:
       DOCKER_MODE: ${{ steps.plan.outputs.DOCKER_MODE }}
       SPLIT: ${{ steps.plan.outputs.SPLIT }}
     steps:
-      - uses: actions/checkout@v6
+      - name: 检出构建仓库
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: 展开设备和版本，写入运行摘要
+      - name: 生成构建计划和摘要
         id: plan
         env:
           DISPATCH: ${{ toJSON(inputs) }}
         run: python3 .github/dispatch.py
-      - id: hub
+      - name: 检查 Docker Hub 凭据
+        id: hub
         if: github.ref == 'refs/heads/main' && steps.plan.outputs.ROUTE == 'auto'
         env:
           READY: ${{ secrets.DOCKER_TOKEN != '' && secrets.DOCKER_USERNAME != '' }}
         run: echo "ready=$READY" >> "$GITHUB_OUTPUT"
-      - run: python3 -m unittest discover -s tests -v
-      - name: Save build plan
+      - name: 运行单元测试
+        run: env -u GITHUB_STEP_SUMMARY -u GITHUB_OUTPUT python3 -m unittest discover -s tests -v
+      - name: 上传构建计划
         if: steps.plan.outputs.STAGE == 'plan'
         uses: actions/upload-artifact@v7
         with:
@@ -102,7 +109,7 @@ jobs:
           path: plan.json
           if-no-files-found: error
           retention-days: 7
-      - name: 检查上游修复及 fw4
+      - name: 检查上游修复
         if: github.ref == 'refs/heads/main'
         timeout-minutes: 5
         continue-on-error: true
@@ -110,6 +117,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/upstream.py
   inventory:
+    name: 检查本机缓存
     needs: plan
     permissions:
       actions: read
@@ -129,16 +137,19 @@ jobs:
     runs-on: [self-hosted, Linux, X64, '12900F']
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - name: 检出构建仓库
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: python3 tools/relay.py inventory
-      - name: 首次编译时对比现有下载样本
+      - name: 检查磁盘空间并生成缓存清单
+        run: python3 tools/relay.py inventory
+      - name: 测试中转速度
         if: needs.plan.outputs.can_probe == 'true' && needs.plan.outputs.STAGE != 'relay-test'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/transfer.py probe
-      - uses: actions/upload-artifact@v7
+      - name: 上传缓存清单
+        uses: actions/upload-artifact@v7
         with:
           name: inventory-${{ github.run_id }}
           path: ${{ runner.temp }}/inventory.json
@@ -147,7 +158,7 @@ jobs:
           retention-days: 1
 
   prefetch:
-    name: 增量下载与中转
+    name: 下载并中转缺失文件
     outputs:
       digest: ${{ steps.transfer.outputs.digest }}
       channel: ${{ steps.transfer.outputs.channel }}
@@ -156,30 +167,34 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v6
+      - name: 检出构建仓库
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - name: 下载缓存清单
+        uses: actions/download-artifact@v8
         with:
           name: inventory-${{ github.run_id }}
           path: ${{ runner.temp }}
-      - name: Prepare OpenWrt host tools
+      - name: 安装编译依赖
         if: needs.plan.outputs.STAGE != 'relay-test'
         run: |
           sudo apt-get -o Acquire::Retries=3 update -qq
           sudo apt-get -o Acquire::Retries=3 install -y build-essential clang flex bison g++ gawk gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev python3-setuptools python3-pyelftools python3-dev python3-venv rsync swig unzip zlib1g-dev file wget zstd libelf-dev rdate
-      - uses: actions/cache/restore@v6
+      - name: 恢复 Git 缓存
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/hosted/**/mirrors
           key: git-v1-${{ needs.plan.outputs.STAGE == 'relay-test' && 'test' || 'build' }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             git-v1-${{ needs.plan.outputs.STAGE == 'relay-test' && 'test' || 'build' }}-
-      - name: Prepare missing Git objects and downloads
+      - name: 下载缺失的源码和依赖
         id: delta
         env:
           OWRT_WORK: ${{ runner.temp }}/hosted
         run: python3 tools/relay.py stage
-      - uses: actions/cache/save@v6
+      - name: 保存 Git 缓存
+        uses: actions/cache/save@v6
         if: steps.delta.outputs.changed == 'true'
         with:
           path: ${{ runner.temp }}/hosted/**/mirrors
@@ -191,7 +206,8 @@ jobs:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_TOKEN: ${{ secrets.DOCKER_TOKEN }}
         run: python3 .github/transfer.py send
-      - uses: actions/upload-artifact@v7
+      - name: 上传增量文件
+        uses: actions/upload-artifact@v7
         if: steps.transfer.outputs.channel == 'artifact'
         with:
           name: delta-${{ github.run_id }}
@@ -202,12 +218,14 @@ jobs:
           retention-days: 1
 
   receive:
+    name: 接收并校验增量文件
     needs: [plan, prefetch]
     env: *build_env
     runs-on: [self-hosted, Linux, X64, '12900F']
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v6
+      - name: 检出构建仓库
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: 分段接收并校验 Docker Hub 增量
@@ -215,15 +233,17 @@ jobs:
         env:
           DIGEST: ${{ needs.prefetch.outputs.digest }}
         run: python3 .github/transfer.py pull
-      - uses: actions/download-artifact@v8
+      - name: 下载增量文件
+        uses: actions/download-artifact@v8
         if: needs.prefetch.outputs.channel == 'artifact'
         with:
           name: delta-${{ github.run_id }}
           path: ${{ runner.temp }}/delta
-      - run: python3 tools/relay.py receive
+      - name: 校验文件并导入缓存
+        run: python3 tools/relay.py receive
 
   build:
-    name: ${{ matrix.group }}
+    name: ${{ matrix.label }}
     needs: [plan, receive]
     if: >-
       always() && !cancelled() && needs.plan.result == 'success' && github.ref == 'refs/heads/main' &&
@@ -240,6 +260,7 @@ jobs:
       settings: ${{ toJSON(needs.plan.outputs) }}
 
   publish:
+    name: 发布固件
     needs: [plan, build]
     if: >-
       always() && !cancelled() && needs.build.result == 'success' && inputs.publish && !endsWith(needs.plan.outputs.STARTUP, '-grow') && github.ref == 'refs/heads/main' &&
@@ -252,14 +273,16 @@ jobs:
       group: firmware-release
       queue: max
     steps:
-      - uses: actions/checkout@v6
+      - name: 检出构建仓库
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - name: 下载待发布固件
+        uses: actions/download-artifact@v8
         with:
           pattern: firmware-*-${{ github.run_id }}
           path: artifacts
-      - name: Update daily release
+      - name: 更新当天的 Release
         env:
           GH_TOKEN: ${{ github.token }}
           MATRIX: ${{ needs.plan.outputs.matrix }}

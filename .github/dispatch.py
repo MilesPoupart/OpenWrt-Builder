@@ -144,6 +144,12 @@ def summary(form, env, groups):
     return "\n".join(lines)
 
 
+def group_label(group):
+    source = "LEDE" if group["distro"] == "lede" else "ImmortalWrt"
+    devices = "、".join("畅网 P2" if d == "x86" else d.upper() for d in group["devices"])
+    return f"{source} · {devices}"
+
+
 def main():
     form = json.loads(os.environ["DISPATCH"])
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as out:
@@ -155,7 +161,7 @@ def main():
         report = summary(form, env, groups)
         print(report)
         print(report, file=out)
-    matrix = {"include": [{"group": g["id"], "images": [i["name"] for i in g["images"]],
+    matrix = {"include": [{"group": g["id"], "label": group_label(g), "images": [i["name"] for i in g["images"]],
                            "key": fingerprint(g)} for g in groups]}
     Path("plan.json").write_text(json.dumps(matrix, indent=2) + "\n", encoding="utf8")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as out:

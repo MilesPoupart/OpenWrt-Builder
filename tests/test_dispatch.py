@@ -5,7 +5,7 @@ import unittest
 
 HERE = Path(__file__).resolve().parents[1] / ".github"
 sys.path.insert(0, str(HERE))
-from dispatch import CHOICES, resolve, summary
+from dispatch import CHOICES, group_label, resolve, summary
 
 
 class DispatchTest(unittest.TestCase):
@@ -19,6 +19,11 @@ class DispatchTest(unittest.TestCase):
             field = workflow.split(f"      {key}:\n")[1].split("        options: ")[1]
             self.assertEqual(json.loads(field.splitlines()[0]), list(choices))
             self.assertEqual(json.loads(field.split("        default: ")[1].splitlines()[0]), self.form[key])
+
+    def test_unit_tests_cannot_publish_job_results(self):
+        workflow = (HERE / "workflows/build.yml").read_text(encoding="utf8")
+        command, = (line.strip() for line in workflow.splitlines() if "unittest discover" in line)
+        self.assertIn("env -u GITHUB_STEP_SUMMARY -u GITHUB_OUTPUT python3", command)
 
     def test_defaults_and_single_devices(self):
         env, groups = resolve(self.form)
@@ -37,12 +42,14 @@ class DispatchTest(unittest.TestCase):
                          docker="带 Docker", publish=False)
         env, groups = resolve(self.form)
         self.assertEqual(groups[0]["images"][0]["name"], "immortal-r5c-lite-docker")
+        self.assertEqual(group_label(groups[0]), "ImmortalWrt · R5C")
         self.assertIn("只存入 Actions", summary(self.form, env, groups))
         self.form.update(scope="三台都编译两套源码", preset="Lite 和 Full 都要", docker="带和不带都要")
         for split, count in [(False, 4), (True, 6)]:
             self.form.update(split=split)
             env, groups = resolve(self.form)
             self.assertEqual(len(groups), count)
+            self.assertEqual(len({group_label(g) for g in groups}), count)
             self.assertIn("48 个计划镜像", summary(self.form, env, groups))
 
     def test_invalid_inputs(self):
