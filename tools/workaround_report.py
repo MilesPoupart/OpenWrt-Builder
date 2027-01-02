@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from plan import symbols
+from sources import LEDE_RECIPES
 
 COMMUNITY = "package/community/"
 HELLO = COMMUNITY + "helloworld/"
@@ -22,7 +23,7 @@ LEDE = {
     **{name: COMMUNITY+name+"/Makefile" for name in ("ddnsto","linkease","linkease-common-bin")},
     "base-files": "package/base-files/files/lib/preinit/80_mount_root",
     "kmod-mt76-usb": "package/kernel/mt76/Makefile",
-    "libssh": PACKAGES+"libs/libssh",
+    **{pkg: PACKAGES+path for pkg, (_,path) in LEDE_RECIPES.items()},
     "gn": HELLO+"gn/Makefile",
     "luci-app-netspeedtest": COMMUNITY+"netspeedtest/luci-app-netspeedtest/Makefile",
     "luci-app-msd_lite": "customfeeds/luci/applications/luci-app-msd_lite/Makefile",

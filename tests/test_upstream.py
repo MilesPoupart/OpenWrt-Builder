@@ -29,7 +29,7 @@ class Upstream(unittest.TestCase):
 
     def test_scope_and_probes(self):
         checks=list(upstream.checks())
-        self.assertEqual(len({(scope,name) for scope,name,_ in checks}),36)
+        self.assertEqual(len({(scope,name) for scope,name,_ in checks}),35+len(upstream.LEDE_RECIPES))
         with patch("upstream.read",return_value="disable_usb_sg=1"):
             self.assertEqual(upstream.mt76("lede")[0],upstream.CANDIDATE)
         with patch("upstream.read",return_value="unrelated"):
@@ -42,9 +42,16 @@ class Upstream(unittest.TestCase):
         self.assertNotIn("优先复核",text)
         self.assertIn("参考分支已有对应改动",text)
 
-    def test_libssh_includes_patches(self):
-        def entry(sha):
-            return [{"name":"libssh","type":"dir","sha":sha}]
-        for sha,state in (("old",upstream.ACTIVE),("current",upstream.CANDIDATE)):
-            with patch("upstream.api",side_effect=[entry(sha),entry("current")]):
-                self.assertEqual(upstream.libssh("owner/feed@branch")[0],state)
+    def test_lede_complete_recipe_probes(self):
+        checks = {name:probe for scope,name,probe in upstream.checks() if scope=="LEDE"}
+        for pkg,(repo,path) in upstream.LEDE_RECIPES.items():
+            parent,folder = path.split("/")
+            branch = repo.partition("@")[2] or "HEAD"
+            def entry(sha):
+                return [{"name":folder,"type":"dir","sha":sha}]
+            for sha,state in (("old",upstream.ACTIVE),("current",upstream.CANDIDATE)):
+                with patch("upstream.api",side_effect=[entry(sha),entry("current")]) as api:
+                    self.assertEqual(checks[pkg]()[0],state)
+                    self.assertEqual([c.args[0] for c in api.call_args_list],[
+                        "coolsnowwolf/packages/contents/"+parent+"?ref=HEAD",
+                        "openwrt/packages/contents/"+parent+"?ref="+branch])

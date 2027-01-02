@@ -14,6 +14,8 @@ OpenWrt Builder 合并了 [OpenWrt_RockChip](https://github.com/MilesPoupart/Ope
 
 **管理地址由设备决定，初始密码由系统决定。** 例如，R2S 换用 ImmortalWrt 后仍访问 `192.168.2.1`，密码留空即可。R5C 或 P2 换用 LEDE 时，初始密码为 `password`。切换插件版本或 Docker 选项不影响登录信息。
 
+LEDE 全新安装后，可在局域网内通过 HTTP 或 HTTPS 打开 LuCI。HTTP 不会自动跳转。HTTPS 默认使用自签名证书，浏览器可能提示证书不受信任。HTTP 会明文传输登录信息，请仅在可信网络中使用。
+
 首次登录后请立即设置自己的管理员密码。保留配置升级时，优先使用原来的管理地址和密码。登录信息依据 [LEDE](https://github.com/coolsnowwolf/lede#readme)、[ImmortalWrt](https://github.com/MilesPoupart/immortalwrt/tree/openwrt-25.12#readme) 和本仓的首次启动配置整理，尚待新镜像实机验证。
 
 ## 系统 → 固件设置
@@ -41,7 +43,7 @@ OpenWrt Builder 合并了 [OpenWrt_RockChip](https://github.com/MilesPoupart/Ope
 | --- | --- | --- |
 | 网络代理与 DNS | OpenClash、SmartDNS | PassWall、PassWall 2、Nikki、ShadowsocksR Plus+、AdGuard Home、MosDNS |
 | 远程访问与组网 | DDNS、FRP 客户端和服务端、Lucky、EasyTier、ZeroTier | IPsec 服务端、WireGuard 管理页 |
-| 文件共享与下载 | Samba4、NFS、CIFS 挂载、OpenList、Dufs、FTP 服务 | qBittorrent、Aria2、阿里云盘 WebDAV、MiniDLNA |
+| 文件共享与下载 | QuickFile 文件管理、Samba4、NFS、CIFS 挂载、OpenList、Dufs、FTP 服务 | qBittorrent、Aria2、阿里云盘 WebDAV、MiniDLNA |
 | 流量与设备管理 | Bandix、实时流量统计、网速测试、设备限速、DiskMan、WOLPlus | 计划任务、应用商店、USB 打印共享、Design 主题及设置页 |
 
 两版均支持 SSH 登录和 WinSCP 的 SFTP、SCP 连接，并保留 `fdisk`。需要运行容器时，选择文件名带 `-docker` 的镜像，包含 Docker、Docker Compose 和 LuCI 容器管理页。

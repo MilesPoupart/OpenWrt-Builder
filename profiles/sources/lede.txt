@@ -5,7 +5,7 @@ customfeeds/luci/applications/luci-app-serverchan  -
 customfeeds/luci/applications/luci-app-unblockmusic  -
 customfeeds/luci/themes/luci-theme-argon-mod  -
 customfeeds/packages/net/pandownload-fake-server  -
-customfeeds/luci/applications/luci-app-adbyby-plus  MilesPoupart/luci@master applications/luci-app-adbyby-plus
+customfeeds/luci/applications/luci-app-adbyby-plus  coolsnowwolf/luci@master applications/luci-app-adbyby-plus
 customfeeds/luci/applications/luci-app-dufs  immortalwrt/luci applications/luci-app-dufs
 customfeeds/luci/applications/luci-app-eqos  immortalwrt/luci applications/luci-app-eqos
 customfeeds/luci/applications/luci-app-smartdns  pymumu/luci-app-smartdns

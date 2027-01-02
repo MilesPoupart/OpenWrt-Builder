@@ -14,6 +14,7 @@ import urllib.error
 
 ROOT = Path(__file__).resolve().parents[1]
 ROLLBACK = ROOT / "patches/workarounds/rollback.json"
+LEDE_RECIPES = json.loads((ROOT/"patches/workarounds/lede-packages.json").read_text())
 
 
 def exception(kind, key):

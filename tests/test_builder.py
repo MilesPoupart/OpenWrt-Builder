@@ -50,15 +50,21 @@ class Builder(unittest.TestCase):
     def test_luci_allowlist(self):
         from plan import DATA
         base={"luci-app-"+a for a in DATA["base_apps"]}
-        self.assertEqual(len(base),42)
+        self.assertIn("luci-app-quickfile",base)
+        self.assertNotIn("luci-app-filetransfer",base)
         for g in plan("all","variants",docker="both"):
             pool={p for i in g["images"] for p in i["required"]}
-            pool.update(["luci-app-unplanned","luci-i18n-unplanned-zh-cn",
+            pool.update(["luci-app-filetransfer","luci-i18n-filetransfer-zh-cn",
+                         "luci-app-unplanned","luci-i18n-unplanned-zh-cn",
                          "luci-app-dockerman","luci-i18n-dockerman-zh-cn",
                          "luci-i18n-base-zh-cn","luci-i18n-openclash-zh-cn",
                          "luci-i18n-wol-zh-cn","nlbwmon","wireguard-tools"])
             for i in g["images"]:
                 chosen=set(packages(i,pool))
+                self.assertFalse({"luci-app-filetransfer","luci-i18n-filetransfer-zh-cn"} & chosen)
+                self.assertTrue({"luci-app-quickfile","openssh-sftp-server","openssh-sftp-client",
+                                 "dropbear","fdisk"} <= chosen)
+                self.assertEqual("luci-i18n-wireguard-zh-cn" in chosen,i["version"]=="full")
                 self.assertNotIn("luci-i18n-unplanned-zh-cn",chosen)
                 self.assertEqual("luci-i18n-dockerman-zh-cn" in chosen,i["docker"])
                 self.assertNotIn("luci-i18n-wol-zh-cn",chosen)

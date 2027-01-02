@@ -60,22 +60,64 @@ def luci_versions(tree, origins):
     mk.write_text(text.replace(anchor, "\n".join(lines)))
 
 
+def lede_nginx(file):
+    """Serve LuCI on both LAN ports. Preserve certificate management and other servers."""
+    text = file.read_text()
+    sections = re.split(r"(?m)(?=^config\s)", text)
+    def server(name):
+        matches = [i for i,s in enumerate(sections) if s.splitlines()[:1] == [f"config server '{name}'"]]
+        if len(matches) != 1:
+            raise ValueError(f"Review LEDE nginx server {name}")
+        return matches[0]
+
+    lan = server("_lan")
+    redirect = server("_redirect2ssl")
+    if ("option return '302 https://$host$request_uri'" not in sections[redirect]
+            or not file.with_name("restrict_locally").is_file()):
+        raise ValueError("Review LEDE nginx redirect and LAN restrictions")
+    lines = sections[lan].splitlines()
+    required = {"list include 'restrict_locally'", "list include 'conf.d/*.locations'",
+                "list listen '443 ssl default_server'", "list listen '[::]:443 ssl default_server'"}
+    if not required.issubset(line.strip() for line in lines):
+        raise ValueError("Review LEDE nginx LAN and HTTPS defaults")
+    lines[1:1] = ["\tlist listen '80 default_server'", "\tlist listen '[::]:80 default_server'"]
+    sections[lan] = "\n".join(lines)+"\n"
+    sections[redirect] = ""
+    file.write_text("".join(sections).rstrip()+"\n")
+
+
+def link_chinese(folder):
+    """Legacy LuCI translations use zh-cn. ImmortalWrt discovers zh_Hans only."""
+    link = folder.with_name("zh_Hans")
+    if folder.is_dir() and not link.exists() and not link.is_symlink():
+        link.symlink_to("zh-cn")
+
+
+def install_source(tree, path, repo, sub):
+    dest = tree/path
+    if dest.resolve()!=dest or tree not in dest.parents:
+        raise ValueError(path)
+    if path.startswith("customfeeds/") and dest.is_dir():
+        shutil.rmtree(dest)
+    if repo!="-":
+        return sources.export(repo,dest,*sub)
+
+
 def customize(g, tree, luci_source):
     origins = {"customfeeds/luci": luci_source}
     if g["distro"] == "lede" and g["board"] == "rockchip":
         rockchip_defaults(tree)
     for path, repo, sub in entries(g["distro"],g["board"]):
-        dest = tree/path
-        if dest.resolve()!=dest or tree not in dest.parents:
-            raise ValueError(path)
-        if path.startswith("customfeeds/") and dest.is_dir():
-            shutil.rmtree(dest)
-        if repo!="-":
-            source = sources.export(repo,dest,*sub)
-            if path.startswith(("customfeeds/luci/", "package/community/")):
-                origins[path] = source
+        source = install_source(tree,path,repo,sub)
+        if source and path.startswith(("customfeeds/luci/", "package/community/")):
+            origins[path] = source
+            if g["distro"]=="immortal" and path.startswith("customfeeds/luci/"):
+                link_chinese(tree/path/"po/zh-cn")
     luci_versions(tree, origins)
     before = workaround_report.snapshot(tree,g["distro"])
+    if g["distro"] == "lede":
+        for repo, part in sources.LEDE_RECIPES.values():
+            install_source(tree,workaround_report.PACKAGES+part,repo,[part])
     community = tree/"package/community"
     for script in ("patches/workarounds/luci-menu/openvpn-server.py","scripts/luci_menus.py"):
         subprocess.run([sys.executable,ROOT/script],cwd=community,check=True)
@@ -94,16 +136,12 @@ def customize(g, tree, luci_source):
     shutil.copyfile(ROOT/"data"/("x86.jpg" if g["board"]=="x86" else "bg1.jpg"),
                     community/"luci-theme-argon/htdocs/luci-static/argon/img/bg1.jpg")
     for folder in community.glob("**/po/zh-cn"):
-        link = folder.with_name("zh_Hans")
-        if folder.is_dir() and not link.exists() and not link.is_symlink():
-            link.symlink_to("zh-cn")
+        link_chinese(folder)
     if g["distro"]=="immortal":
         shutil.copyfile(ROOT/"data/immortal/nginx.config",
                         tree/"customfeeds/packages/net/nginx-util/files/nginx.config")
     else:
-        nginx = tree/"customfeeds/packages/net/nginx-util/files/nginx.config"
-        if nginx.is_file() and (nginx.parent/"restrict_locally").is_file():
-            nginx.write_text(nginx.read_text().replace("#list include 'restrict_locally'", "list include 'restrict_locally'"))
+        lede_nginx(tree/"customfeeds/packages/net/nginx-util/files/nginx.config")
         defaults = tree/"package/lean/default-settings/files/zzz-default-settings"
         date = subprocess.check_output(["git","log","-1","--format=%cs"],cwd=tree,text=True).strip()
         text = "".join(x for x in defaults.read_text().splitlines(True) if "http" not in x and "18.06" not in x)

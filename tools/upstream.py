@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import quote
 from plan import DATA, ROOT, core_source
+from sources import LEDE_RECIPES
 
 APK = runpy.run_path(str(ROOT/"patches/workarounds/luci-apk-version.py"))
 LEDE_APK = runpy.run_path(str(ROOT/"patches/workarounds/lede_apk.py"))
@@ -142,7 +143,8 @@ def checks():
         "PKG_SOURCE_VERSION:=5c201be7d72aff735da27e17c29852e0cefe3e52", "PKG_SOURCE_VERSION:=")
     yield "LEDE","ext4 根分区",lambda:ext4(core)
     yield "LEDE","mt76",lambda:mt76(core)
-    yield "LEDE","libssh",lambda:libssh(lede["packages"])
+    for name,(source,path) in LEDE_RECIPES.items():
+        yield "LEDE",name,lambda s=source,p=path:recipe(lede["packages"],s,p)
     yield "LEDE","GN 宿主编译器",lambda:check(read("fw876/helloworld","gn/Makefile"),
         "\t$(PYTHON) $(HOST_BUILD_DIR)/build/gen.py","$(HOSTCXX)")
     yield "LEDE","netspeedtest",lambda:check(read("sirpdboy/netspeedtest",
@@ -192,14 +194,15 @@ def mt76(repo):
     return check(text,"mt7662u_rom_patch.bin","disable_usb_sg=1")
 
 
-def libssh(repo):
+def recipe(repo, source, path):
+    parent, folder = path.rsplit("/",1)
     def directory(key):
         name,_,branch=key.partition("@")
-        entries=api(name+"/contents/libs?ref="+quote(branch or "HEAD",safe=""))
-        return next(x["sha"] for x in entries if x["name"]=="libssh" and x["type"]=="dir")
-    if directory(repo)==directory("openwrt/packages"):
-        return CANDIDATE,"配方与附带补丁目录完全一致"
-    return ACTIVE,"目录不同，使用 OpenWrt 官方配方和补丁"
+        entries=api(name+"/contents/"+parent+"?ref="+quote(branch or "HEAD",safe=""))
+        return next(x["sha"] for x in entries if x["name"]==folder and x["type"]=="dir")
+    if directory(repo)==directory(source):
+        return CANDIDATE,"配方和补丁目录已与 "+source+" 一致"
+    return ACTIVE,"目录不同，采用 "+source
 
 
 def msd(repo):

@@ -1,6 +1,6 @@
 {
   "distros": {
-    "lede": {"core":"coolsnowwolf/lede","packages":"MilesPoupart/packages","luci":"MilesPoupart/luci@openwrt-25.12","manager":"apk"},
+    "lede": {"core":"coolsnowwolf/lede","packages":"coolsnowwolf/packages","luci":"coolsnowwolf/luci@openwrt-25.12","manager":"apk"},
     "immortal": {"core":"MilesPoupart/immortalwrt@openwrt-25.12","packages":"immortalwrt/packages@openwrt-25.12","luci":"immortalwrt/luci@openwrt-25.12","manager":"apk"}
   },
   "devices": {
@@ -15,7 +15,7 @@
     "firewall","package-manager","arpbind","ddns","ddnsto","easytier","openclash","quickfile",
     "smartdns","socat","ttyd","watchcat-plus","wechatpush","zerotier","cifs-mount","frpc","frps",
     "irqbalance","linkease","lucky","netdata","nfs","oaf","openlist2","samba4","vlmcsd","vsftpd",
-    "wrtbwmon","autoreboot","bandix","commands","diskman","dufs","eqos","filetransfer",
+    "wrtbwmon","autoreboot","bandix","commands","diskman","dufs","eqos",
     "netspeedtest","onliner","poweroffdevice","pptp-server","ramfree","upnp","wolplus"
   ],
   "source_base_apps": {"lede":["oui"],"immortal":[]},
@@ -64,8 +64,8 @@
   "board_base_apps": {"rockchip":["cpufreq"]},
   "device_full_apps": {"r2s":["oled"]},
   "excluded_packages": [
-    "mwan3","filebrowser","luci-app-filebrowser","luci-app-filemanager","luci-app-guest-wifi",
+    "luci-app-filetransfer","mwan3","filebrowser","luci-app-filebrowser","luci-app-filemanager","luci-app-guest-wifi",
     "luci-app-mwan3","luci-app-mwan3helper","luci-app-wol"
   ],
-  "full_required_packages": ["luci-theme-design"]
+  "full_required_packages": ["luci-theme-design","luci-i18n-wireguard-zh-cn"]
 }

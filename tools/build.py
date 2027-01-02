@@ -61,7 +61,7 @@ def fingerprint(g):
         skip.add(ROOT/"patches/workarounds/immortal-kconfig.patch")
     if distro!="lede":
         skip.update(ROOT/"patches/workarounds"/name for name in (
-            "nginx-apk.py", "ext4.py", "fix-python-package-compat.py"))
+            "nginx-apk.py", "lede-packages.json", "ext4.py", "fix-python-package-compat.py"))
     if (distro, g["board"]) != ("lede", "rockchip"):
         skip.add(ROOT/"patches/workarounds/lede_apk.py")
     folders = ["tools","scripts","patches","data/openclash","data/"+distro]

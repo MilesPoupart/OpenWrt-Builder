@@ -299,6 +299,36 @@ class Release(unittest.TestCase):
             build.execute(g,args,Path(tmp).resolve())
             prep.assert_called_once()
 
+    def test_lede_nginx_preserves_tls_and_other_servers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp)/"nginx.config"
+            file.with_name("restrict_locally").write_text("deny all;\n")
+            extra = "config server 'custom'\n\tlist listen '8080'\n"
+            template = """config server '_lan'
+    list listen '443 ssl default_server'
+    list listen '[::]:443 ssl default_server'
+    list include 'restrict_locally'
+    list include 'conf.d/*.locations'
+    option uci_manage_ssl 'self-signed'
+config server '_redirect2ssl'
+    list listen '80'
+    option return '302 https://$host$request_uri'
+""" + extra
+            file.write_text(template)
+            customize.lede_nginx(file)
+            result = file.read_text()
+            self.assertNotIn("_redirect2ssl",result)
+            self.assertNotIn("302 https",result)
+            self.assertTrue(result.endswith(extra))
+            for line in template.split("config server '_redirect2ssl'")[0].splitlines():
+                self.assertIn(line,result)
+            for addr in ("80","[::]:80"):
+                self.assertEqual(result.count(f"list listen '{addr} default_server'"),1)
+            for bad in ("restrict_locally","443 ssl default_server","302 https"):
+                file.write_text(template.replace(bad,"changed"))
+                with self.assertRaises(ValueError):
+                    customize.lede_nginx(file)
+
     def test_feed_layout_and_ext4(self):
         for distro in ("lede","immortal"):
             for board in ("rockchip","x86"):

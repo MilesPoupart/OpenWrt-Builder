@@ -23,10 +23,12 @@
 
 | 系列 | LuCI 主源 | packages 主源 |
 | --- | --- | --- |
-| LEDE | `MilesPoupart/luci@openwrt-25.12` | `MilesPoupart/packages` 默认分支 |
+| LEDE | `coolsnowwolf/luci@openwrt-25.12` | `coolsnowwolf/packages` 默认分支 |
 | ImmortalWrt | `immortalwrt/luci@openwrt-25.12` | `immortalwrt/packages@openwrt-25.12` |
 
 单独覆盖的包见 [公共清单](../../profiles/sources/common.txt)、[LEDE 清单](../../profiles/sources/lede.txt) 和 [ImmortalWrt 清单](../../profiles/sources/immortal.txt)。
+
+LEDE 的 [临时包来源](../../patches/workarounds/lede-packages.json) 单独维护。Screen、Socat、FreeType 跟随 `openwrt/packages@openwrt-25.12`，libssh 跟随其默认分支。每次构建按分支获取完整包目录，增量构建仅在所用目录内容变化时更新对应输入。上游检查比较整个目录，包含补丁和服务脚本。目录一致后，先撤除相应条目验证，再合并。
 
 预览的 Summary 列出仓库链接、分支、设备、插件与 Docker。预览结束后需要重新打开菜单选择编译任务。
 
